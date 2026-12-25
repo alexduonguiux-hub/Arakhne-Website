@@ -189,7 +189,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       if (main) steer(body, dt)
       const pose = poseFor(body, dt, web, hold)
       if (main) model.flare(pose, flare, 1 - body.planted)
-      if (body.thrash) thrash(pose, body.thrash)
+      if (body.thrash) thrash(pose, body.thrash, header.joints)
       if (body.busy) fidget(pose, clock, body.busy)
       let { x, y } = body, z = 0
       const loose = body.thread * (1 - body.weave * (web ? 1 : 0))

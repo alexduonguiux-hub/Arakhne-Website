@@ -7,7 +7,7 @@ import { createIntro } from './intro.js'
 import { createPoster } from './poster.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
-import { thrash } from './thrash.js'
+import { fidget, thrash } from './thrash.js'
 import { frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, exp, floor, hypot, lerp, max, min, qaxis, qmul, qrot, ramp, sin } from './math.js'
 
@@ -187,6 +187,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       const pose = poseFor(body, dt, web, hold)
       if (main) model.flare(pose, flare, 1 - body.planted)
       if (body.thrash) thrash(pose, body.thrash)
+      if (body.busy) fidget(pose, clock, body.busy)
       let { x, y } = body, z = 0
       const loose = body.thread * (1 - body.weave * (web ? 1 : 0))
       if (web && loose < 1) {

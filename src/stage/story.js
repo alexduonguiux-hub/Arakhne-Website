@@ -130,7 +130,7 @@ function hero(L, t) {
 // She swings down from above on a fresh thread, turning as she comes.
 const arrive = (body, L, t) => {
   const e = 1 - (1 - t) ** 1.9
-  return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), lean: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5) })
+  return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), lean: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5), busy: 0.8 * (1 - ramp(t, 0.55, 1)) })
 }
 
 // She swings down among the price lines, shoots them out of silk, and lets herself down past
@@ -145,6 +145,7 @@ function priced(L, t, q = 0, rate = 1) {
     prices: now,
     body: hang({ ...a, y }, {
       phase, spin: clamp((now - begin) / (end - begin)), weave: ramp(now, begin - 0.35, begin - 0.05) * (1 - ramp(now, end - 0.3, end + 0.3)),
+      busy: ramp(t, 0.02, 0.25) * (1 - ramp(now, end + 0.1, end + 1.4)),
       lean: 0.4 * sin(PI * clamp(t)) * cos(t * 9) + 0.34 * sin(now * 4.2) * exp(-now * 1.1),
     }),
     yaw: 0.9 * sin(PI * smooth(t)),

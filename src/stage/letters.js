@@ -6,10 +6,10 @@ import { hypot } from './math.js'
 // placed exactly over the text the browser has set.
 const { unitsPerEm, lineTop } = glyphs.metrics
 
+const contents = element => { const range = document.createRange(); range.selectNodeContents(element); return range }
+
 /** Where a run of text sits: left edge and baseline, relative to `box`, and its scale in px per font unit. */
-function place(element, box) {
-  const range = document.createRange()
-  range.selectNodeContents(element)
+export function place(range, box, element) {
   const line = range.getBoundingClientRect(), scale = parseFloat(getComputedStyle(element).fontSize) / unitsPerEm
   return { x: line.left - box.left, y: line.top - box.top + lineTop * scale, scale }
 }
@@ -46,7 +46,7 @@ function dots(line, gap) {
 
 /** Texts as strokes: [{ word, points }], in px from the corner of `box`. */
 const strokes = (elements, glyphs, box, gap) => elements.flatMap((element, word) => {
-  const at = place(element, box)
+  const at = place(contents(element), box, element)
   return glyphs[word].flat().map(contour => ({ word, points: dots(flatten(contour, at), gap) }))
 }).filter(s => s.points.length > 3)
 

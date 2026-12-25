@@ -28,11 +28,12 @@ npm run build
 | `src/stage/walk.js` | Her gait: feet on the strands, legs lifting in turn, always at the speed she covers ground |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
-| `src/stage/poster.js`, `cobweb.js`, `wisps.js`, `thrash.js` | The specimen poster: its own web, the old cobwebs over it, the torn veils that blow about as the page scrolls, and the struggle when she is poked |
+| `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js`, `thrash.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, the torn veils that blow about as the page scrolls, and the struggle when she is poked |
+| `src/stage/drapes.js` | The same cobwebs, scattered over some letters of the headlines; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Plays and blends the model's own clips (Descend, Weave, Hold…, Flare) |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
-| `src/ui/` | Menu, type tester, glyph viewer |
-| `src/data/` | Glyph names and outlines, written by `scripts/fonts.py` |
+| `src/ui/` | Menu, type tester, glyph viewer and its outline drawing |
+| `src/data/`, `public/glyphs/` | Glyph names, outlines and contours, written by `scripts/fonts.py` |
 
 ## Storyboard
 
@@ -59,8 +60,10 @@ The source model is not in the repository. Put the export at `model/Vespera-Ink.
 npm run model
 ```
 
-After a new version of the fonts or a change to the hero title, the menu or the price lines (needs `pip install fonttools brotli uharfbuzz skia-pathops`):
+After a new version of the fonts or a change to the hero title, the menu, the price lines or `cobwebs.json` (needs `pip install fonttools brotli uharfbuzz skia-pathops`):
 
 ```bash
-python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2
+python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2 folder-of-static-otfs
 ```
+
+The folder holds `ZenArakhne-Regular.otf`, `-Medium`, `-Bold` and their italics; the glyph viewer shows their nodes and handles.

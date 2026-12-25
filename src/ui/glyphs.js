@@ -1,4 +1,5 @@
 import { metrics, names, groups } from '../data/glyphs.json'
+import { createOutline } from './outline.js'
 
 const lines = ['Ascender', 'Cap height', 'X-height', 'Baseline', 'Descender']
 const title = glyph => [...glyph].map(c => names[c] || '').join(' + ') + ([...glyph].length > 1 ? ' ligature' : '')
@@ -9,12 +10,14 @@ export function setupGlyphs(section) {
   const $ = s => section.querySelector(s), sheet = $('.glyphs__sheet'), stage = $('.glyphs__large'), large = $('.glyphs__large span')
   const [name, points, copy] = [$('.glyphs__name b'), $('.glyphs__name span'), $('.glyphs__name button')]
   const pen = document.createElement('canvas').getContext('2d')
+  const outline = createOutline(stage, groups.flatMap(([, glyphs]) => glyphs))
   let chosen = null
 
   // The em box is 1; every line sits at its height above the baseline.
   for (const line of lines) {
     const rule = document.createElement('div')
     rule.className = 'glyphs__line label'
+    if (line === 'Baseline') rule.dataset.base = ''
     rule.style.setProperty('--at', metrics[line] / metrics.unitsPerEm)
     rule.innerHTML = `<span>${line}</span><span>${metrics[line]}</span>`
     stage.append(rule)
@@ -44,18 +47,21 @@ export function setupGlyphs(section) {
     points.textContent = code(button.textContent)
     fit()
   }
-  // Wide glyphs and pairs step down, and the lines with them, until they stand clear of the labels.
+  // The lines never move, and every glyph stands on them at the same size, one that leaves room
+  // for the widest pair. Only the centring differs; labels a pair runs into step aside.
   function fit() {
-    stage.style.setProperty('--fit', 1)
     const [left, right] = [0, 1].map(side => Math.max(...[...stage.querySelectorAll('.glyphs__line')].map(l => l.children[side].offsetWidth)) + 14)
-    const { fontSize, fontStyle, fontWeight, fontFamily } = getComputedStyle(large), em = parseFloat(fontSize), room = stage.clientWidth - left - right
-    // Fit and centre what is inked, not the advance width: italics lean out of theirs.
+    const { fontSize, fontStyle, fontWeight, fontFamily } = getComputedStyle(large), em = parseFloat(fontSize), wide = stage.clientWidth
+    // Centre what is inked, not the advance width: italics lean out of theirs.
     pen.font = `${fontStyle} ${fontWeight} 1000px ${fontFamily}`
     const { width, actualBoundingBoxLeft: from, actualBoundingBoxRight: to } = pen.measureText(large.textContent)
-    const size = Math.min(1, room / (((from + to) / 1000) * em || 1))
-    stage.style.setProperty('--fit', size)
-    stage.style.setProperty('--middle', `${left + room / 2 + ((width - to + from) / 2000) * em * size}px`)
-    stage.classList.toggle('is-tight', em * size < 250) // no room for the ascender next to the cap height
+    const half = ((from + to) / 2000) * em, middle = Math.max(half, Math.min(wide - half, (left + wide - right) / 2))
+    stage.style.setProperty('--middle', `${middle + ((width - to + from) / 2000) * em}px`)
+    stage.classList.toggle('is-over-names', middle - half < left - 8)
+    stage.classList.toggle('is-over-heights', middle + half > wide - right + 8)
+    stage.classList.toggle('is-tight', em < 250) // no room for the ascender next to the cap height
+    stage.classList.toggle('is-tiny', em < 96)
+    outline.draw(large, { glyph: large.textContent, style: fontStyle, weight: +fontWeight, scale: em / metrics.unitsPerEm })
   }
 
   const pick = e => show(e.target.closest('.glyphs__grid button'))

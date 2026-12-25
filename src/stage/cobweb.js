@@ -1,13 +1,13 @@
 import { createNet } from './net.js'
 import { cos, floor, hypot, max, min, sin, PI } from './math.js'
 
-// Old cobwebs over the specimen poster. Each sheet is a small net of springs that gives it
+// Old cobwebs, over the specimen poster and over some headlines (drapes.js). Each sheet is a small net of springs that gives it
 // its shape and its movement; what is drawn are hundreds of hair-fine threads laid over that
 // net: arcs from rail to rail, fans out of the corner, strays, dust and loose ends.
 const dice = seed => () => (seed = (seed * 48271) % 2147483647) / 2147483647
 const mix = (a, b, t) => a + (b - a) * t
 
-// In poster widths from its top left corner. A thread at `s` runs from rail a to rail b and
+// The poster's, in its widths from its top left corner. A thread at `s` runs from rail a to rail b and
 // bows towards `pull`; both rails start at the corner, so s = 0 is deep in it.
 const FOOT = 682.05 / 464
 const SHEETS = [
@@ -19,7 +19,7 @@ const SHEETS = [
 ]
 const S = 6, T = 9, STEPS = 13
 
-export function createCobweb({ width, left, top }) {
+export function createCobweb({ width, left, top, sheets = SHEETS }) {
   const nodes = [], pinned = [], edges = []
   // Threads are runs of STEPS points: rest place, the four nodes that carry it, their shares.
   const rest = [], carry = [], share = [], styles = new Map(), motes = []
@@ -31,7 +31,7 @@ export function createCobweb({ width, left, top }) {
     styles.get(key).push(points, count)
   }
 
-  for (const { a, b, pull, bow, dense, seed } of SHEETS) {
+  for (const { a, b, pull, bow, dense, seed } of sheets) {
     const random = dice(seed), first = nodes.length
     // Threads gather at a few anchor points along each rail and spread out between them.
     const anchors = [0, 1].map(() => Array.from({ length: 4 }, (_, i) => (i + 0.15 + random() * 0.7) / 4).concat(0, 1))
@@ -90,8 +90,8 @@ export function createCobweb({ width, left, top }) {
   const net = createNet({ nodes, edges, pinned, spring })
   const motion = net.createMotion(), at = new Float32Array(points * 2)
 
-  /** Draws the sheets. `size` is px per metre, x and y the hub on this canvas; `fade` thins what lies on the poster. */
-  function draw(ctx, { x, y, size, unit, fade, paper, ink, card }) {
+  /** Draws the sheets. `size` is px per metre, x and y the hub on this canvas; `shape` is what the silk is pale on, `fade` thins it there. */
+  function draw(ctx, { x, y, size, unit, haze = 0, dust = 1, fade, paper, ink, shape }) {
     const d = motion.shown
     for (let i = 0; i < points; i++) {
       const a = carry[i * 2] * 2, b = carry[i * 2 + 1] * 2, g = share[i * 2], h = share[i * 2 + 1]
@@ -101,18 +101,16 @@ export function createCobweb({ width, left, top }) {
       }
     }
     ctx.lineCap = ctx.lineJoin = 'round'
-    // Pale on the dark poster, dark on the page around it.
     for (const inside of [true, false]) {
       ctx.save()
-      ctx.beginPath()
-      if (!inside) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height)
-      ctx.rect(card.x, card.y, card.w, card.h)
-      ctx.clip('evenodd')
+      const area = new Path2D(shape)
+      if (!inside) area.rect(0, 0, ctx.canvas.width, ctx.canvas.height)
+      ctx.clip(area, inside ? 'nonzero' : 'evenodd')
       ctx.fillStyle = ctx.strokeStyle = inside ? paper : ink
       for (const [key, runs] of styles) {
         const [alpha, wide] = key.split('|').map(Number)
-        if (!inside && wide > 5) continue
-        ctx.globalAlpha = min(1, alpha * (inside ? 1.35 * fade : 0.9)); ctx.lineWidth = wide * unit
+        if (!inside && wide > 5 && !haze) continue
+        ctx.globalAlpha = min(1, alpha * (inside ? 1.35 * fade : 0.9)); ctx.lineWidth = wide * (wide > 5 && haze ? haze : unit)
         ctx.beginPath()
         for (let r = 0; r < runs.length; r += 2) {
           // Haze has to build up pass by pass, so each of its strokes is separate.
@@ -125,7 +123,7 @@ export function createCobweb({ width, left, top }) {
         }
         ctx.stroke()
       }
-      for (const [i, radius, alpha] of motes) { ctx.globalAlpha = inside ? alpha * fade : alpha; ctx.beginPath(); ctx.arc(at[i * 2], at[i * 2 + 1], radius * unit, 0, 2 * PI); ctx.fill() }
+      for (const [i, radius, alpha] of motes) { ctx.globalAlpha = inside ? alpha * fade : alpha; ctx.beginPath(); ctx.arc(at[i * 2], at[i * 2 + 1], radius * unit * dust, 0, 2 * PI); ctx.fill() }
       ctx.restore()
     }
   }

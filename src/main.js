@@ -51,7 +51,7 @@ function measure() {
   }
 }
 
-let shownTone = ''
+let shownTone = '', ground = null
 const themeColor = $('meta[name=theme-color]')
 function onFrame({ scroll, tone, title: lift, prices }) {
   const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
@@ -62,14 +62,17 @@ function onFrame({ scroll, tone, title: lift, prices }) {
     if (line.style.opacity !== opacity) line.style.opacity = opacity
   })
   const bg = `rgb(${tone.map(Math.round).join(' ')})`
-  if (bg === shownTone) return
+  if (bg === shownTone) return ground
   shownTone = bg
   // Ink turns over quickly around the point where the page is half dark.
   const dark = ramp(clamp((225 - tone[1]) / 207), 0.4, 0.62)
   const ink = [237, 235, 230].map(v => Math.round(lerp(18, v, tone[1] > 215 ? 0 : dark)))
   root.style.setProperty('--bg', bg)
   root.style.setProperty('--ink', `rgb(${ink.join(' ')})`)
+  // The frame is subtracted from what lies under it: from a pale page to ink, from a dark one to cream.
+  root.style.setProperty('--over', `rgb(${tone.map((v, k) => Math.round(lerp(Math.max(0, v - 18), [237, 235, 230][k], tone[1] > 215 ? 0 : dark))).join(' ')})`)
   themeColor.content = bg
+  return (ground = { ink: `rgb(${ink.join(' ')})`, paper: bg })
 }
 
 const counter = $('.loader span')
@@ -80,7 +83,7 @@ document.fonts.ready.then(async () => {
   try {
     stage = await createStage({
       canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show,
-      poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
+      poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover'), button: $('.poster__poke') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
       opening: root.classList.contains('loading'),
     })

@@ -80,7 +80,7 @@ export function createWeb({ header, data }, fit) {
     for (let j = 0; j < steps; j++) { const f = between(p, q, j / steps); f.a = a; f.b = b; f.t = j / steps; footholds.push(f) }
   })
 
-  /** One moving web: the page has one, the poster another. `dots` and `lines` go to the shader. */
+  /** The web in motion. `dots` and `lines` go to the shader. */
   function createMotion() {
     const dots = new Float32Array(total * 2), lines = new Float32Array(edges.length * 4)
     const motion = net.createMotion(d => {

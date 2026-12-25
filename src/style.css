@@ -24,6 +24,7 @@
   /* Page colours. src/main.js moves them with the storyboard. */
   --bg: var(--cream);
   --ink: var(--night);
+  --over: #dbd9d4; /* what gives ink when it is subtracted from the page */
 
   /* One Figma pixel of the 1512 × 982 frames. */
   --u: min(100vw / 1512, 100svh / 940);
@@ -125,6 +126,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   padding: calc(18px + env(safe-area-inset-top)) var(--pad) 0;
   pointer-events: none;
 }
+/* Everything in it inverts whatever passes beneath. */
+.nav { --ink: var(--over); --bg: #000; color: var(--ink); mix-blend-mode: difference; }
 .nav > * { pointer-events: auto; }
 .nav__menu { align-self: flex-start; padding: 6px 0 0; text-align: left; position: relative; }
 .nav__menu::after { content: ''; position: absolute; inset: -10px -14px; }
@@ -168,6 +171,11 @@ section { position: relative; z-index: 3; }
 html { touch-action: pan-y pinch-zoom; }
 [data-hand='open'], [data-hand='open'] * { cursor: grab; }
 [data-hand='closed'], [data-hand='closed'] * { cursor: grabbing; }
+
+/* Old cobwebs over the headlines (src/stage/drapes.js) */
+.cobweb { position: absolute; pointer-events: none; transition: opacity 1.4s; }
+.loading .cobweb { opacity: 0; }
+.languages h2, .specimens__set .display { position: relative; }
 
 /* 1–2 */
 .hero { height: 235svh; }
@@ -280,15 +288,28 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 @container (width < 460px) { .glyphs__tabs i { display: none; } } /* about to wrap: one even group */
 .glyphs__tabs button { height: 28px; padding: 0 9px; border: 1px solid; letter-spacing: inherit; text-transform: inherit; }
 .glyphs__tabs button[aria-pressed='true'], .glyphs__grid button[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-.glyphs__large { position: relative; flex: 1; min-height: 0; margin: 20px 0; container-type: size; overflow: clip; }
-.glyphs__large > span { position: absolute; left: var(--middle, 50%); bottom: 23cqh; font: var(--style) var(--weight) calc(min(74cqh, 105cqw) * var(--fit, 1))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; white-space: nowrap; translate: -50% 0; margin-bottom: -.115em; }
-.glyphs__line { position: absolute; inset: auto 0 calc(23cqh + var(--at) * min(74cqh, 105cqw) * var(--fit, 1)); display: flex; justify-content: space-between; border-bottom: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding-bottom: 6px; font-size: 12px; text-box: normal; }
+.glyphs__large { --em: min(74cqh, 55.5cqw); --base: calc(50cqh - .37 * var(--em)); position: relative; flex: 1; min-height: 0; margin: 20px 0; container-type: size; overflow: clip; }
+.glyphs__large > span { position: absolute; left: var(--middle, 50%); bottom: var(--base); font: var(--style) var(--weight) var(--em)/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; white-space: nowrap; translate: -50% 0; margin-bottom: -.12em; } /* the baseline is .12em up */
+.glyphs__line { position: absolute; inset: auto 0 calc(var(--base) + var(--at) * var(--em)); display: flex; justify-content: space-between; border-bottom: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding-bottom: 6px; font-size: 12px; text-box: normal; }
+/* Under the pointer the glyph turns into its drawing: contour, nodes and handles. */
+.glyphs__outline { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: currentColor; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.glyphs__outline .handles { stroke-width: .75; opacity: .5; }
+.glyphs__outline .nodes { fill: var(--bg); }
+.glyphs__outline .ends { fill: currentColor; stroke: none; }
+.glyphs__large > span { transition: opacity .25s; }
+.is-drawn .glyphs__outline { opacity: 1; }
+.is-drawn > span { opacity: .07; }
+@media (hover: hover) { .glyphs__grid button:hover { -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px currentColor; } }
 /* Ascender and cap height nearly touch, so one label stands on its line and the other hangs from it. */
 .glyphs__large:not(.is-tight) .glyphs__line:nth-of-type(2) { border-bottom: 0; border-top: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding: 6px 0 0; translate: 0 100%; }
 .is-tight .glyphs__line:nth-of-type(1) { visibility: hidden; }
+.is-tiny .glyphs__line:nth-of-type(odd) { font-size: 0; } /* the lines are closer than their names are tall */
+.glyphs__line span { transition: opacity .25s; }
+.is-over-names .glyphs__line span:first-child, .is-over-heights .glyphs__line span:last-child { opacity: 0; }
 .glyphs__name { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; text-box: normal; white-space: normal; }
 .glyphs__name p { display: grid; gap: 9px; line-height: 1.15; }
 .glyphs__name b { font-weight: 400; }
+@container (width < 560px) { .glyphs__name p { min-height: calc(3.45em + 9px); align-content: end; } } /* room for a name on two lines, or the guides would move */
 .glyphs__name p span { opacity: .55; }
 .glyphs__name button { letter-spacing: inherit; text-transform: inherit; position: relative; }
 .glyphs__name button::after { content: ''; position: absolute; inset: -12px; }
@@ -361,7 +382,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .languages h3 { margin-top: 32px; }
   .specimens__set { gap: 40px; }
   .glyphs { grid-template-columns: 1fr; gap: 0; }
-  .glyphs__view { z-index: 1; height: 56svh; padding: 74px 0 16px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: var(--bg); border-bottom: 1px solid; }
+  .glyphs__view { z-index: 1; height: max(56svh, 352px); padding: 74px 0 16px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: var(--bg); border-bottom: 1px solid; }
   @container (width >= 345px) { .glyphs__tabs i { display: block; } }
   .glyphs__tabs { gap: 6px; }
   .glyphs__tabs button { padding: 0 6px; font-size: 12px; }

@@ -1,7 +1,7 @@
 """Builds the web fonts in public/fonts and the files in src/data from the source fonts.
 
 needs: pip install fonttools brotli uharfbuzz skia-pathops
-usage: python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2
+usage: python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2 folder-of-static-otfs
 """
 import json, shutil, sys, unicodedata
 from pathlib import Path
@@ -10,7 +10,7 @@ from fontTools.subset import Subsetter, Options
 from fontTools.varLib.instancer import instantiateVariableFont
 
 root = Path(__file__).resolve().parent.parent
-upright, italic, label = sys.argv[1:4]
+upright, italic, label, statics = sys.argv[1:5]
 out = root / 'public/fonts'
 out.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(upright, out / 'ZenArakhne-wght.woff2')
@@ -73,7 +73,8 @@ names = {ch: unicodedata.name(ch, '') for _, chars in groups_out for ch in chars
 print([(k, len(v)) for k, v in groups_out], metrics)
 
 # Outlines of the hero title (word by word), the menu and the price lines, for the silk
-# the spider spins them from. The text is read from index.html.
+# the spider spins them from, and of the letters that carry a cobweb. The text is read
+# from index.html and src/data/cobwebs.json.
 import re, html
 import pathops
 from fontTools.pens.recordingPen import DecomposingRecordingPen
@@ -113,10 +114,51 @@ def outline(source, weight, text, features):
 title = plain(re.search(r'hero__title">(.*?)</h1>', page, re.S).group(1))
 menu = [plain(t) for t in re.findall(r'<a href="#\w+">([^<]*)</a>', re.search(r'id="menu".*?</dialog>', page, re.S).group(0))]
 prices = re.findall(r'<p class="display( italic)?">([^<]*)</p><a class="btn"', page)
+spots = json.loads((root / 'src/data/cobwebs.json').read_text())
 data = {
+    'unitsPerEm': metrics['unitsPerEm'],
+    'cobwebs': [outline(italic if s.get('italic') else upright, 400, s['text'], {'zero': 1})[0] for s in spots],
     'title': {'words': title.split(), 'outlines': outline(upright, 400, title, {})},
     'menu': [{'text': t, 'outlines': outline(upright, 400, t, {})[0]} for t in menu],
     'prices': [{'text': plain(t), 'outlines': outline(italic if slanted else upright, 400, plain(t), {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0})[0]} for slanted, t in prices],
 }
 (root / 'src/data/outlines.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
 print(len(data['title']['words']), 'title words,', [p['text'] for p in data['menu'] + data['prices']])
+
+# Contours of everything on the glyph sheet, in the cubic curves they were drawn with, for
+# the outline shown on hover. One file per style, loaded when needed. An entry is
+# [ops, [regular, medium, bold]]; SemiBold lies half-way between the last two. The few glyphs
+# whose points differ from weight to weight have four [ops, points] instead.
+from fontTools.pens.qu2cuPen import Qu2CuPen
+def contours(source):
+    """A function that gives the pen moves (M, L, C) and points of a text set in this font."""
+    face = TTFont(BytesIO(source)); font, glyphs, order = hb.Font(hb.Face(source)), face.getGlyphSet(), face.getGlyphOrder()
+    def draw(text):
+        buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); hb.shape(font, buf, {'rclt': 0})
+        ops, points, x = '', [], 0
+        for info, at in zip(buf.glyph_infos, buf.glyph_positions):
+            pen = DecomposingRecordingPen(glyphs); glyph = glyphs[order[info.codepoint]]
+            # Quadratics are gathered back into the cubics they were cut from.
+            glyph.draw(pen if 'CFF ' in face else Qu2CuPen(pen, 1, all_cubic=True))
+            for op, args in pen.value:
+                if op == 'closePath': continue
+                ops += {'moveTo': 'M', 'lineTo': 'L', 'curveTo': 'C'}[op]
+                points += [(px + x + at.x_offset, py + at.y_offset) for px, py in args]
+            x += at.x_advance
+        return ops, [round(v) for p in points for v in p]
+    return draw
+(root / 'public/glyphs').mkdir(parents=True, exist_ok=True)
+for style, source, names in (('normal', upright, ('Regular', 'Medium', 'Bold')), ('italic', italic, ('Italic', 'MediumItalic', 'BoldItalic'))):
+    masters = [contours((Path(statics) / f'ZenArakhne-{n}.otf').read_bytes()) for n in names]
+    m = instantiateVariableFont(TTFont(source), {'wght': 600}); m.flavor = None; raw = BytesIO(); m.save(raw)
+    semibold, entries, apart = contours(raw.getvalue()), [], 0
+    for text in (t for _, chars in groups_out for t in chars):
+        drawn = [draw(text) for draw in masters]
+        if len({ops for ops, _ in drawn}) == 1:
+            first = drawn[0][1]
+            entries.append([drawn[0][0], [first, *([b - a for a, b in zip(first, points)] for _, points in drawn[1:])]])
+        else:
+            drawn.insert(2, semibold(text)); entries.append(drawn); apart += 1
+    path = root / f'public/glyphs/{style}.json'
+    path.write_text(json.dumps(entries, separators=(',', ':')))
+    print(path.name, len(entries), 'entries,', apart, 'with their own points per weight,', path.stat().st_size // 1024, 'KB')

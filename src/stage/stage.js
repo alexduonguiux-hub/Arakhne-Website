@@ -6,6 +6,7 @@ import { createWalker } from './walk.js'
 import { createIntro } from './intro.js'
 import { createMenu } from './menu.js'
 import { createPoster } from './poster.js'
+import { createDrapes } from './drapes.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
 import { fidget, thrash } from './thrash.js'
@@ -43,14 +44,16 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
   const menu = createMenu({ renderer, canvas })
   const poster = createPoster(sheet, {
-    web, canvas,
-    paint(picture, width, height, parallax, hold) {
+    canvas,
+    paint(picture, width, height, hold, dt) {
       const before = shown
-      const scene = compose(picture, 0, hold, parallax)
+      const scene = compose(picture, dt, hold, [0, 0])
       shown = before
       renderer.render(width, height, view.dpr, scene)
     },
   })
+
+  const drapes = createDrapes()
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, quiet = 1, eager = 0
@@ -89,6 +92,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     canvas.width = Math.round(m.W * dpr)
     canvas.height = Math.round(m.canvasH * dpr)
     poster.resize(dpr)
+    drapes.layout(dpr)
     if (intro?.on) intro.layout(m.titleBox)
     menu.layout()
     // The prices, three lines of them, for her to write.
@@ -132,9 +136,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     let pose = thread && weave ? model.mixPose(thread, weave, body.weave) : thread || weave
     model.overlay(pose, 'HoldThread', hold, (1 - body.weave) * quiet)
     model.overlay(pose, 'HoldWeb', hold, body.weave * clamp((spin - 0.9) * 10))
-    if (body.planted > 0 && web) {
-      const joints = walker.update({
-        x: (body.x - web.x) / web.size, y: (web.y - body.y) / web.size, turn: body.turn, size: body.size / web.size,
+    const ground = body.ground ?? web, feet = body.walker ?? walker // she walks on the web, unless she has ground of her own
+    if (body.planted > 0 && ground) {
+      const joints = feet.update({
+        x: (body.x - ground.x) / ground.size, y: (ground.y - body.y) / ground.size, turn: body.turn, size: body.size / ground.size,
       }, dt, clock, header.center[2])
       const walk = { joints: pose.joints.slice(), offset: [...joints.shift, 0] }
       for (const j in joints) if (j >= 0) walk.joints[j] = joints[j]
@@ -142,7 +147,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       walk.joints[1] = joints.abdomen
       joints.palp.forEach((angle, i) => { walk.joints[43 + 2 * i] = qmul(walk.joints[43 + 2 * i], qaxis(1, 0, 0, angle)) })
       pose = model.mixPose(pose, walk, body.planted)
-    } else if (!body.thrash && dt) walker.reset()
+    } else if (dt) feet.reset()
     return pose
   }
 
@@ -172,7 +177,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const lens = size => 1.72 * size // focal length the model was drawn for
 
   function compose(picture, dt, hold, parallax) {
-    const { web, body, motion } = picture, main = motion === silk
+    const { web, body, motion } = picture, main = motion === silk // not the poster's
     const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * (body?.on === 'thread' || !web ? 1 : 0.45)),
       qaxis(0, 1, 0, picture.yaw + parallax[0] * (web ? 0.4 : 1)))
     const scene = { night: picture.night, web: null, body: null, line: null }
@@ -280,15 +285,16 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
     // Each price line is set in type as soon as its silk is whole.
     const writing = !menu.on && bill && picture.prices > 0 && picture.prices < bill.end + 1 ? bill : null
-    onFrame({ scroll: scrollAt, tone: colour, title: picture.title, prices: prices.map((_, n) => (bill ? ramp(picture.prices, bill.done[n], bill.done[n] + 0.45) : 1)) })
+    const ground = onFrame({ scroll: scrollAt, tone: colour, title: picture.title, prices: prices.map((_, n) => (bill ? ramp(picture.prices, bill.done[n], bill.done[n] + 0.45) : 1)) })
     if (writing && body && !reduced) {
       const middle = writing.middle(picture.prices)
       aim += ((middle == null ? 0 : (middle / view.W - 0.5) * 0.4) - aim) * (1 - exp(-dt * 5))
       body.lean += aim
     } else aim = 0
 
+    drapes.step(dt, { moved: scrollAt - previous, still: reduced, ...ground })
     const hold = clock / 6
-    if (poster.step(dt, { hold, pointer, still: reduced })) blank = false
+    if (poster.step(dt, { hold, still: reduced })) blank = false
     webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
@@ -326,7 +332,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   }
 
   function pick(x, y, reach, take) {
-    const found = poster.pick(x, y, reach, take)
+    const found = poster.pick(x, y, reach, take) ?? drapes.pick(x, y, reach, take)
     if (found) return found
     if (shown) {
       const near = hypot(x - shown.x, y - shown.y) < 0.085 * shown.size, startle = () => { if (!flare) flare = 0.0001 }

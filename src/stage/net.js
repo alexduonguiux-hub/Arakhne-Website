@@ -101,12 +101,6 @@ export function createNet({ nodes, edges, pinned, spring }) {
           if (near > 0 && !pinned[i]) { v[i * 2] += vx * near; v[i * 2 + 1] += vy * near }
         }
       },
-      /** Shoves the patch around a point as one piece. */
-      shove(x, y, vx, vy) {
-        if (grab) return
-        if (!awake || soft.at !== `${x},${y}`) { settleOn(x, y); soft.at = `${x},${y}` }
-        soft.vx += vx; soft.vy += vy; awake = true
-      },
       /** Displacement of a foothold, or of the strand nearest to a point. */
       at(p) {
         if (!awake) return [0, 0]

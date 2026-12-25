@@ -64,15 +64,18 @@ export function setupGlyphs(section) {
     outline.draw(large, { glyph: large.textContent, style: fontStyle, weight: +fontWeight, scale: em / metrics.unitsPerEm })
   }
 
-  const pick = e => show(e.target.closest('.glyphs__grid button'))
-  for (const type of ['pointerover', 'focusin', 'click']) sheet.addEventListener(type, pick)
-  // Arrow keys walk the grid.
+  // The large glyph stays until another one is clicked; passing over the grid changes nothing.
+  sheet.addEventListener('click', e => show(e.target.closest('.glyphs__grid button')))
+  // Arrow keys walk the grid, and choose as they go.
   sheet.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: 0 }[e.key]
-    if (step === undefined || !chosen) return
+    const from = e.target.closest('.glyphs__grid button')
+    if (step === undefined || !from) return
     e.preventDefault()
-    const all = [...sheet.querySelectorAll('button')], columns = getComputedStyle(chosen.parentElement).gridTemplateColumns.split(' ').length
-    all[all.indexOf(chosen) + (step || (e.key === 'ArrowDown' ? columns : -columns))]?.focus()
+    const all = [...sheet.querySelectorAll('button')], columns = getComputedStyle(from.parentElement).gridTemplateColumns.split(' ').length
+    const next = all[all.indexOf(from) + (step || (e.key === 'ArrowDown' ? columns : -columns))]
+    next?.focus()
+    show(next)
   })
   $('.glyphs__tabs').addEventListener('click', e => {
     const tab = e.target.closest('button')

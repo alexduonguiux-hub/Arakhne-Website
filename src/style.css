@@ -298,7 +298,10 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .glyphs__large > span { transition: opacity .25s; }
 .is-drawn .glyphs__outline { opacity: 1; }
 .is-drawn > span { opacity: .07; }
-@media (hover: hover) { .glyphs__grid button:hover { -webkit-text-fill-color: transparent; -webkit-text-stroke: 1px currentColor; } }
+@media (hover: hover) {
+  .glyphs__grid button:hover { -webkit-text-fill-color: transparent; -webkit-text-stroke: .7px currentColor; }
+  .glyphs__grid button:hover:not([aria-current]) { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+}
 /* Ascender and cap height nearly touch, so one label stands on its line and the other hangs from it. */
 .glyphs__large:not(.is-tight) .glyphs__line:nth-of-type(2) { border-bottom: 0; border-top: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding: 6px 0 0; translate: 0 100%; }
 .is-tight .glyphs__line:nth-of-type(1) { visibility: hidden; }

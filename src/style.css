@@ -334,7 +334,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .price li { display: flex; align-items: flex-end; gap: 16px; padding: calc(24 * var(--u)) 0; border-bottom: 1px solid; }
 .price .display { font-weight: 400; font-feature-settings: 'rclt' 0, 'case', 'zero', 'liga' 0, 'calt' 0; }
 .price .end { justify-content: flex-end; }
-.price .note { flex-direction: column; align-items: center; gap: calc(42 * var(--u)); }
+.price .note { flex-direction: column; align-items: center; gap: calc(42 * var(--u)); border: 0; }
 .price__all { display: flex; gap: 12px; }
 .price__all .btn { width: 140px; justify-content: space-between; }
 .price .note .text { max-width: 14.3em; text-align: center; font-feature-settings: 'rclt' 0, 'case', 'zero', 'liga' 0, 'calt' 0; text-wrap: balance; }

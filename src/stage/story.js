@@ -1,4 +1,4 @@
-import { atan2, clamp, cos, exp, glide, lerp, max, ramp, smooth, sin, PI } from './math.js'
+import { atan2, clamp, cos, exp, glide, lerp, max, min, ramp, smooth, sin, PI } from './math.js'
 
 // The storyboard. Positions are the ones in the 1512 × 982 Figma frames: `x` from the
 // centre line, scale in pixels per metre of model. Each beat is a still from the design;
@@ -98,8 +98,9 @@ function rest(L, i, q) {
     case 3: return { body: myth(L, q), yaw: 0.5 * sin(PI * q) }
     case 4: { const web = dark(L, q); return { web, body: night(L, web, 0), opacity: 0.5, yaw: 0.22 * sin(PI * 2 * q), pitch: 0.1 * q } }
     case 5: { const web = pale(L, q); return { web, body: night(L, web, 1), yaw: 0.14 * q } }
-    case 7: return { body: hang(L.threadBody) }
-    case 8: return priced(L, 1, q)
+    case 7: return priced(L, 0)
+    case 8: return priced(L, 1)
+    case 9: return L.at('leave') < 1.98 ? priced(L, 1, 1, 6) : {}
     default: return {}
   }
 }
@@ -133,22 +134,30 @@ const arrive = (body, L, t) => {
   return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), lean: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5), busy: 0.8 * (1 - ramp(t, 0.55, 1)) })
 }
 
-// She swings down among the price lines, shoots them out of silk, and lets herself down past
-// them. The scroll starts it; from there it runs on its own clock, in seconds.
-function priced(L, t, q = 0, rate = 1) {
-  const { begin, end } = L.bill, now = L.follow('bill', t > 0.3 ? end + 1.5 : 0, rate)
-  const a = hang(L.threadBody), brace = 0.47 * L.H, leave = glide(clamp((now - end) / 1.4))
-  const y = lerp(lerp(a.y, brace, glide(clamp(t / 0.8))), L.priceBody.y + 0.02 * L.H * q, leave)
-  // She has run out her thread by the end, so she comes to rest in the pose of the design.
-  const phase = 2 * ((y - a.y) / (L.priceBody.y - a.y))
+// She swings down among the price lines and shoots them out of silk. Then she takes hold of the
+// page, cuts the thread at her tail and crawls down over the lines: to the bottom of the screen
+// (`out` = 0), or right off it (1). The scroll starts it; from there it runs on its own clock, in seconds.
+const LAND = 0.12, CUT = 0.62, GO = 0.86, OVER = 2.1 // after the last line is written
+function priced(L, t, out = 0, rate = 1) {
+  const { begin, end } = L.bill, gone = L.at('leave') ?? 0, stay = t > 0.3
+  // On the way back she climbs up to her thread first, and only then unpicks what she wrote.
+  const now = L.follow('bill', stay || gone > 0.03 ? end + OVER : 0, stay || L.at('bill') > end + CUT ? rate : 2), after = now - end
+  const { s, flip } = L.walk('leave', stay && after > GO ? 1 + out : 0, stay ? 0.27 : 0.6)
+  if (s > 1.98) return { prices: now }
+  const a = hang(L.threadBody), y0 = lerp(a.y, 0.47 * L.H, glide(clamp(t / 0.8))), planted = ramp(after, LAND, LAND + 0.34), cut = after - CUT
+  const path = u => [-0.05 * a.size * sin(PI * clamp(u)) ** 2, lerp(y0, L.priceBody.y, min(u, 1)) + 0.24 * a.size * max(0, u - 1)]
+  const [x, y] = path(s), p = path(s - 0.02), n = path(s + 0.02), slack = cut > 0 ? 0.007 * a.size * sin(cut * 17) * exp(-cut * 6) : 0
   return {
-    prices: now,
-    body: hang({ ...a, y }, {
-      phase, spin: clamp((now - begin) / (end - begin)), weave: ramp(now, begin - 0.35, begin - 0.05) * (1 - ramp(now, end - 0.3, end + 0.3)),
-      busy: ramp(t, 0.02, 0.25) * (1 - ramp(now, end + 0.1, end + 1.4)),
+    prices: now, cut,
+    body: hang({ ...a, x: a.x + x, y: y + slack }, {
+      on: planted > 0 ? 'page' : 'thread', planted, thread: cut > 0 ? 0 : 1, turn: atan2(n[0] - p[0], n[1] - p[1]) * ramp(s, 0, 0.06) + PI * flip,
+      phase: (2 * (y0 - a.y)) / (L.priceBody.y - a.y), spin: clamp((now - begin) / (end - begin)), weave: ramp(now, begin - 0.35, begin - 0.05) * (1 - ramp(now, end - 0.3, end + 0.3)),
+      // Her hind legs see to the cut.
+      snip: ramp(after, 0.2, 0.4) * (1 - ramp(cut, 0, 0.2)),
+      busy: ramp(t, 0.02, 0.25) * (1 - ramp(after, 0.1, 0.5)),
       lean: 0.4 * sin(PI * clamp(t)) * cos(t * 9) + 0.34 * sin(now * 4.2) * exp(-now * 1.1),
     }),
-    yaw: 0.9 * sin(PI * smooth(t)),
+    yaw: 0.9 * sin(PI * smooth(t)) * (1 - planted),
   }
 }
 
@@ -182,19 +191,19 @@ const transitions = [
     return { web, opacity: lerp(0.5, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body: night(L, web, clamp(t / 0.84)) }
   },
   (L, t) => ({ web: { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9), alpha: 0.4 * (1 - ramp(t, 0.55, 0.95)) }, yaw: 0.14 * (1 - t) }),
-  (L, t) => ({ body: t < 0.1 ? null : arrive(L.threadBody, L, (t - 0.1) / 0.9) }),
+  (L, t) => { L.start('bill', 0); L.start('leave', 0); return { body: t < 0.1 ? null : arrive(L.threadBody, L, (t - 0.1) / 0.9) } },
   (L, t) => priced(L, t),
-  // 9 → 10: down and away; the page ends on the questions.
+  // 9 → 10: she crawls on, off the bottom of the screen; the page ends on the questions.
   (L, t) => {
-    const { body, prices } = priced(L, 1, 1, 6)
-    return { prices, body: t > 0.7 ? null : { ...body, y: body.y + 640 * L.k * t, phase: body.phase + 1.6 * t, thread: 1 - ramp(t, 0.1, 0.55) } }
+    if (L.at('bill') == null) { L.start('bill', L.bill.end + OVER); L.start('leave', 2) } // coming up from the end of the page
+    return priced(L, 1, clamp(t / 0.35), 6)
   },
 ]
 
 /** The picture for beat `i`, `t` of the way to the next one (or resting at `q`). */
 export function frame(L, i, t, q) {
   const s = t > 0 ? transitions[i](L, t) : rest(L, i, q)
-  return { web: null, body: null, opacity: 1, yaw: 0, pitch: 0, title: i > 0 ? 1 : 0, prices: i < 8 ? 0 : 99, ...s }
+  return { web: null, body: null, opacity: 1, yaw: 0, pitch: 0, title: i > 0 ? 1 : 0, prices: i < 8 ? 0 : 99, cut: 0, ...s }
 }
 
 /** Page colour for beat `i`: it turns once she is under way, never half-way for long. */

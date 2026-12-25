@@ -43,6 +43,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     // Every footfall is felt in the strand.
     onStep: (p, vx, vy) => silk.kick(p[0], p[1], vx * 0.16 + (Math.random() - 0.5) * 0.05, vy * 0.16 - 0.05, 0.028),
   })
+  const pacer = createWalker([], { sway: () => [0, 0] }) // on the bare page
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
   const menu = createMenu({ renderer, canvas })
   const poster = createPoster(sheet, {
@@ -59,7 +60,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
-  let colour = null, night = 0, flare = 0, shown = null, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
+  let tail = null, colour = null, night = 0, flare = 0, shown = null, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0 }
   const rotations = [], translations = []
@@ -87,6 +88,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     return { s: p.s, flip: p.back * p.back * (3 - 2 * p.back) }
   }
 
+  /** How far a clock or a walk has got, if it was begun; and a place for it to begin. */
+  const at = key => paces[key]?.s
+  const start = (key, s) => { paces[key] = { s, v: 0, back: 0, idle: 0 } }
+
   function resize() {
     const m = measure()
     const dpr = min(devicePixelRatio || 1, 2, Math.sqrt(5.2e6 / (m.W * m.canvasH)))
@@ -101,7 +106,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
     bill = strokes.length ? createScript(strokes, { begin: 0.75, span: 1.9, mess: 0.4 }) : null
     if (bill) renderer.setScript('prices', bill)
-    L = Object.assign(layout(m), { follow, walk, titleW: m.titleBox.width, bill: bill ?? { begin: 0, end: 0.1 } })
+    L = Object.assign(layout(m), { follow, walk, at, start, titleW: m.titleBox.width, bill: bill ?? { begin: 0, end: 0.1 } })
     blank = false
   }
 
@@ -165,14 +170,23 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   // The dragline: ink marks fixed to the thread, so she slides along it.
   function threadFrom(tip, size, alpha, slack, elastic) {
-    const top = -24, length = max(0, tip.y - top)
-    if (alpha <= 0.01 || length <= 0) return null
-    const side = tip.x - tip.anchor, q = size * 0.6
-    const at = t => {
+    const top = -24, length = tip.y - top, side = tip.x - tip.anchor
+    return drawn(t => {
       const r = elastic ? dragline.at(t) : [0, 0]
       return [tip.anchor + side * t + slack * 4 * t * (1 - t) + r[0], top + length * t + r[1]]
-    }
-    const n = 32, path = new Float32Array((n + 1) * 4)
+    }, length, size, alpha)
+  }
+
+  /** The thread `t` seconds after she has cut it: let go, it springs up out of the picture, its free end lashing. */
+  function recoil(tip, size, t) {
+    const top = -24, length = tip.y - top, side = tip.x - tip.anchor, left = (1 - clamp(t / 1.15)) ** 2.2
+    const lash = 0.05 * size * (1 - exp(-t * 14)) * (0.35 + 0.65 * left)
+    return drawn(u => [tip.anchor + side * u * left + lash * u * u * sin(t * 13 - u * 8), top + length * left * u - 0.6 * lash * u ** 3 * (1 - cos(t * 13 - u * 8))], length, size, 1 - ramp(t, 0.55, 1.1))
+  }
+
+  function drawn(at, length, size, alpha) {
+    if (alpha <= 0.01 || length <= 0) return null
+    const q = size * 0.6, n = 32, path = new Float32Array((n + 1) * 4)
     for (let i = 0; i <= n; i++) path.set([...at(i / n), 0, 0.3 * alpha], i * 4)
     const source = data.lineDots, tile = 0.72 * size, out = []
     for (let base = 0; base < length; base += tile) {
@@ -190,8 +204,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   function compose(picture, dt, parallax) {
     const { web, body, motion } = picture, main = motion === silk // not the poster's
-    const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * (body?.on === 'thread' || !web ? 1 : 0.45)),
-      qaxis(0, 1, 0, picture.yaw + parallax[0] * (web ? 0.4 : 1)))
+    const airy = body?.on === 'page' ? 1 - body.planted : 1 // on the page itself nothing tips
+    const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * (body?.on === 'thread' || !web ? 1 : 0.45)),
+      qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * (web ? 0.4 : 1)))
     const scene = { night: picture.night, web: null, body: null, line: null }
     if (web) {
       model.webOpening(web.spin, open)
@@ -206,7 +221,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       if (main) steer(body, dt)
       const pose = poseFor(body, dt, web, motion, main ? flare : 0)
       let { x, y } = body, z = 0
-      const loose = body.thread * (1 - body.weave * (web ? 1 : 0))
+      const loose = body.thread * (1 - body.weave * (web ? 1 : 0)) * airy
       if (web && loose < 1) {
         // On the web she tips with it.
         const r = qrot(tilt, [x - web.x, web.y - y, 0]), w = 1 - r[2] / lens(web.size)
@@ -224,7 +239,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       scene.body = { x, y, size: body.size, focal: lens(body.size), rotations, translations }
       const w = 1 - ((tip[2] + shift[2]) * body.size) / lens(body.size)
       scene.tip = { x: x + ((tip[0] + shift[0]) * body.size) / w, y: y - ((tip[1] + shift[1]) * body.size) / w, anchor }
-      scene.line = threadFrom(scene.tip, body.size, body.thread, swing.lag * 26 * loose, main)
+      if (body.thread > 0.5) tail = scene.tip
+      scene.line = picture.cut > 0 ? recoil(tail ?? scene.tip, body.size, picture.cut) : threadFrom(scene.tip, body.size, body.thread, swing.lag * 26 * loose, main)
       shown = { x, y, size: body.size, loose, tip: scene.tip, thread: body.thread }
     } else shown = null
     return scene
@@ -275,7 +291,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       body.busy = reduced ? 0 : max(body.busy || 0, eager * (1 - body.planted) * (1 - 0.35 * body.weave), 0.6 * spinning * (1 - body.planted))
       body.slide = reduced || jump ? 0 : rolled * CYCLE
       // Silk for a web, or for a line of text.
-      body.drawing = reduced || jump ? 0 : max(body.weave * body.busy, spinning * (1 - body.planted))
+      body.drawing = reduced || jump ? 0 : max(body.weave * body.busy, spinning * (1 - body.planted), body.snip || 0)
+      // The page under her feet moves with the scroll.
+      if (body.on === 'page') Object.assign(body, { walker: pacer, ground: { x: view.W / 2, y: view.priceTop - scrollY, size: body.size } })
     }
 
     // A light pendulum, pushed by the pointer and by scrolling.
@@ -314,7 +332,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       shown = null
     } else {
       blank = false
-      const sway = body?.on === 'thread' ? 0.12 * sin(clock * 0.53) : 0
+      const sway = body && body.on !== 'web' ? 0.12 * sin(clock * 0.53) : 0
       const scene = compose(picture, dt, [pointer.x + (reduced ? 0 : sway), pointer.y])
       const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
         scene.script = { name, x, y, now, radius }

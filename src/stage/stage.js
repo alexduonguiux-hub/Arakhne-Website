@@ -51,7 +51,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   })
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, quiet = 1
+  let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, quiet = 1, eager = 0
   let colour = null, night = 0, flare = 0, shown = null, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0 }
@@ -248,6 +248,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const travel = body && lastPhase != null && dt ? Math.abs(body.phase - lastPhase) / dt : 0
     lastPhase = body ? body.phase : null
     quiet += ((reduced ? 0 : 1 - clamp(travel * 3)) - quiet) * (1 - exp(-dt * 6))
+    // Sliding along her thread sets her legs going, the faster the busier; they calm down after her.
+    const rush = jump ? 0 : clamp(travel * 1.6)
+    eager += (rush - eager) * (1 - exp(-dt * (rush > eager ? 9 : 1.8)))
+    if (body) body.busy = reduced ? 0 : max(body.busy || 0, eager * (1 - body.planted) * (1 - 0.35 * body.weave))
 
     // A light pendulum, pushed by the pointer and by scrolling.
     if (reduced) swing.a = swing.v = swing.lag = 0

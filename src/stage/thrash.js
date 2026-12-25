@@ -30,9 +30,9 @@ export function fidget(pose, s, a) {
   const { joints } = pose
   for (let i = 0; i < 8; i++) {
     const first = 3 + i * 5, j = i % 4, side = i < 4 ? 1 : -1, hind = j === 0
-    const w = hind ? 9 : 5.4 + ((i * 1.37) % 2.6), p = hind ? (side > 0 ? 0 : 3.1416) : i * 2.1
+    const w = hind ? 10 : 6.2 + ((i * 1.37) % 3), p = hind ? (side > 0 ? 0 : 3.1416) : i * 2.1
     // Every leg rests and hurries in its own time.
-    const k = a * (hind ? 1.05 : 0.95 + 0.4 * sin(s * 1.3 + i * 1.7)), beat = sin(w * s + p), late = sin(w * s + p - 1.1), slow = sin(w * 0.43 * s + p * 1.7)
+    const k = a * (hind ? 1.4 : 1.4 + 0.45 * sin(s * 1.3 + i * 1.7)), beat = sin(w * s + p), late = sin(w * s + p - 1.1), slow = sin(w * 0.43 * s + p * 1.7)
     joints[first] = qmul(qaxis(0, 0, 1, side * k * (hind ? 0.2 * beat : 0.17 * beat + 0.13 * slow)), qmul(qaxis(1, 0, 0, k * (hind ? 0.26 * late : 0.2 * late)), joints[first]))
     joints[first + 1] = qmul(joints[first + 1], qaxis(1, 0, 0, k * (hind ? 0.34 * beat : 0.24 * late + 0.12 * slow)))
     joints[first + 2] = qmul(joints[first + 2], qaxis(1, 0, 0, k * (hind ? 0.46 * late : 0.34 * beat)))

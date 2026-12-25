@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Zen Arakhne — a serif family by Đìzai Studio</title>
+<meta name="description" content="Zen Arakhne draws inspiration from the form of spiders, including their silk. 927 glyphs, 50 ligatures, 48 contextual alternatives, upright and italic.">
+<meta name="theme-color" content="#edebe6">
+<meta property="og:title" content="Zen Arakhne">
+<meta property="og:description" content="A serif family drawn from the form of spiders, including their silk.">
+<meta property="og:type" content="website">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/ZenArakhne-wght.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/ZenDS-label.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/src/style.css">
+<script type="module" src="/src/main.js"></script>
+</head>
+<body>
+<a class="skip label" href="#count">Skip to content</a>
+
+<header class="nav">
+  <button class="label nav__menu" type="button" aria-haspopup="dialog" aria-controls="menu">Menu</button>
+  <a class="nav__mark" href="#top" aria-label="Zen Arakhne, back to top"><span aria-hidden="true">ZA</span></a>
+  <a class="btn btn--solid" href="#price"><span class="label">Buy now</span></a>
+</header>
+
+<canvas class="stage" id="stage" aria-hidden="true"></canvas>
+
+<main>
+  <section class="hero under" id="top">
+    <div class="pin">
+      <h1 class="display hero__title">Zen Arakhne <br>draws inspiration from the form of spiders, including their silk.</h1>
+    </div>
+  </section>
+
+  <section class="count under" id="count">
+    <div class="pin">
+      <p class="display italic">927 glyphs<br>&amp; 50 ligatures</p>
+      <p class="display italic count__end">48<br>contextual<br>alternatives</p>
+    </div>
+  </section>
+
+  <section class="myth under" id="myth">
+    <div class="pin">
+      <p class="text myth__text">Arachne was so skilled at weaving that she dared to challenge the goddess Minerva. <br><em>Her tapestry was flawless, and the goddess would not forgive this. She turned her into a spider.</em> <br>Ever since, she has continued to weave.</p>
+    </div>
+  </section>
+
+  <section class="languages" id="languages">
+    <h2 class="display">310+<br>Languages</h2>
+    <h3 class="label">Language support</h3>
+    <p class="text">Afrikaans, Albanian, Asu, Basque, Bemba, Bena, Breton, Catalan, Chiga, Colognian, Cornish, Croatian, Czech, Danish, Dutch, English, Estonian, Faroese, Filipino, Finnish, French, Friulian, Galician, Ganda, German, Gusii, Hungarian, Icelandic, Indonesian, Irish, Italian, Jola-Fonyi, Kabuverdianu, Kalenjin, Kinyarwanda, Latvian, Lithuanian, Lower Sorbian, Luo, Luxembourgish, Luyia, Machame, Makhuwa-Meetto, Makonde, Malagasy, Manx, Morisyen, North Ndebele, Norwegian Bokmål, Norwegian Nynorsk, Nyankole, Oromo, Polish, Portuguese, Quechua, Romanian, Romansh, Rombo, Rundi, Rwa, Samburu, Sango, Sangu, Scottish Gaelic, Sena, Serbian, Shambala, Shona, Slovak, Soga, Somali, Spanish, Swahili, Swedish, Swiss German, Taita, Teso, Turkish, Upper Sorbian, Uzbek (Latin), Vietnamese, Volapük, Vunjo, Welsh, Western Frisian, Zulu</p>
+  </section>
+
+  <section class="specimens" id="specimens">
+    <div class="specimens__set">
+      <p class="display" aria-label="The capital alphabet, figures and punctuation">ABCDEFGHIJKLMNOPQRSTUVWXYZ&amp;12<wbr>34567890!?$</p>
+      <a class="btn" href="#poster"><span class="label">Type specimens</span></a>
+    </div>
+    <div class="poster-slot" id="poster"><figure class="poster" aria-label="Specimen poster: the word SPECIMEN over a spider on her web">
+      <canvas class="poster__stage" aria-hidden="true"></canvas>
+      <div class="poster__letters" aria-hidden="true">
+        <span style="--x:18.32;--y:7.85">S</span><span style="--x:215.04;--y:7.85">E</span>
+        <span style="--x:115.03;--y:178.69">P</span><span style="--x:313.17;--y:178.69">C</span>
+        <span style="--x:27.91;--y:349.52">I</span><span style="--x:182.29;--y:349.52">M</span>
+        <span style="--x:86.35;--y:520.36">E</span><span style="--x:293.92;--y:520.36">N</span>
+      </div>
+      <figcaption>© 2026 Đìzai Studio<br>Version 1.000</figcaption>
+    </figure></div>
+  </section>
+
+  <section class="tester" id="tester">
+    <h2 class="sr">Type tester</h2>
+    <div class="tester__field display" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Type here to try Zen Arakhne" spellcheck="false" data-placeholder="Tester"></div>
+    <form class="tester__controls label">
+      <label>Weight <input type="range" name="weight" min="400" max="700" value="500"><output>500</output></label>
+      <label>Size <input type="range" name="size" min="40" max="260" value="150"><output>150</output></label>
+      <button class="btn" type="button" name="italic" aria-pressed="false"><span class="label">Italic</span></button>
+      <button class="btn" type="button" name="caps" aria-pressed="true"><span class="label">Capitals</span></button>
+      <button class="btn" type="button" name="alternates" aria-pressed="true"><span class="label">Alternates</span></button>
+    </form>
+  </section>
+
+  <section class="glyphs" id="glyphs">
+    <div class="glyphs__ghost" aria-hidden="true"><span class="display">Glyphs</span></div>
+    <h2 class="sr">Glyphs</h2>
+    <div class="glyphs__sheet"></div>
+  </section>
+
+  <section class="thread under" id="thread">
+    <div class="pin">
+      <h2 class="display thread__title">Take the thread. Upright, italic, or both. Pay once, weave for good.</h2>
+    </div>
+  </section>
+
+  <section class="price under" id="price">
+    <h2 class="sr">Pricing</h2>
+    <ul class="price__list">
+      <li><p class="display">Upright*$369</p><a class="btn" href="mailto:hello@dizai.studio?subject=Zen%20Arakhne%20Upright" aria-label="Buy Upright, $369"><span class="label">Buy now</span></a></li>
+      <li class="end"><p class="display italic">Italic*$369</p><a class="btn" href="mailto:hello@dizai.studio?subject=Zen%20Arakhne%20Italic" aria-label="Buy Italic, $369"><span class="label">Buy now</span></a></li>
+      <li class="end"><p class="display">Complete*$609</p><a class="btn" href="mailto:hello@dizai.studio?subject=Zen%20Arakhne%20Complete" aria-label="Buy Complete, $609"><span class="label">Buy now</span></a></li>
+      <li class="note">
+        <p class="text">The Regular, Medium, SemiBold, and Bold styles are all included.</p>
+        <div class="price__all">
+          <a class="btn btn--solid" href="mailto:hello@dizai.studio?subject=Zen%20Arakhne%20Complete"><span class="label">Buy all</span><span class="label">$609</span></a>
+          <a class="btn" href="mailto:hello@dizai.studio?subject=Zen%20Arakhne%20Trial"><span class="label">Trial</span><span class="label">123KB</span></a>
+        </div>
+      </li>
+    </ul>
+    <footer class="label price__end">© 2026 Đìzai Studio<br>Version 1.000</footer>
+  </section>
+</main>
+
+<dialog class="menu" id="menu" aria-label="Menu">
+  <button class="label nav__menu" type="button">Close</button>
+  <nav class="display">
+    <a href="#myth">Story</a>
+    <a href="#languages">Languages</a>
+    <a href="#specimens">Specimens</a>
+    <a href="#tester">Tester</a>
+    <a href="#glyphs">Glyphs</a>
+    <a href="#price">Buy</a>
+  </nav>
+</dialog>
+</body>
+</html>

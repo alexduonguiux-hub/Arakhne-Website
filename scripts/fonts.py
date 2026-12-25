@@ -1,0 +1,65 @@
+"""Builds the web fonts in public/fonts and src/data/glyphs.json from the source files.
+
+needs: pip install fonttools brotli uharfbuzz
+usage: python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2
+"""
+import json, shutil, sys, unicodedata
+from pathlib import Path
+from fontTools.ttLib import TTFont
+from fontTools.subset import Subsetter, Options
+from fontTools.varLib.instancer import instantiateVariableFont
+
+root = Path(__file__).resolve().parent.parent
+upright, italic, label = sys.argv[1:4]
+out = root / 'public/fonts'
+out.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(upright, out / 'ZenArakhne-wght.woff2')
+shutil.copyfile(italic, out / 'ZenArakhne-Italic-wght.woff2')
+
+# ZenDS only sets small labels, so one weight and Latin-1 with Đ are enough.
+f = TTFont(label)
+instantiateVariableFont(f, {'wght': 400, 'slnt': 0}, inplace=True)
+opt = Options(); opt.flavor = 'woff2'; opt.layout_features = ['kern', 'case', 'ccmp']; opt.name_IDs = ['*']
+s = Subsetter(opt)
+s.populate(unicodes=[*range(0x20, 0x7F), 0xA0, 0xA9, 0xB7, *range(0xC0, 0x100), 0x110, 0x111, 0x2013, 0x2014, 0x2019, 0x2192])
+s.subset(f)
+f.flavor = 'woff2'
+f.save(out / 'ZenDS-label.woff2')
+
+# Character groups for the glyph overview, read from the font itself.
+f = TTFont(upright)
+cmap = f.getBestCmap()
+groups = {k: [] for k in ('Uppercase', 'Lowercase', 'Figures', 'Punctuation & symbols')}
+accented = {'Uppercase': [], 'Lowercase': []}
+for cp in sorted(cmap):
+    ch = chr(cp); cat = unicodedata.category(ch)
+    if cat[0] in 'ZC' or cat in ('Mn', 'Sk', 'Lm'): continue
+    if cat in ('Lu', 'Ll', 'Lo'):
+        kind = 'Uppercase' if cat == 'Lu' else 'Lowercase'
+        (groups[kind] if cp < 0x80 else accented[kind]).append(ch)
+    elif cat[0] == 'N': groups['Figures'].append(ch)
+    else: groups['Punctuation & symbols'].append(ch)
+
+# Ligatures and contextual alternates are glyph swaps in this font, so shape every
+# letter pair and keep the ones a feature changes.
+from io import BytesIO
+from string import ascii_lowercase, ascii_uppercase
+import uharfbuzz as hb
+raw = BytesIO(); f.flavor = None; f.save(raw)
+font = hb.Font(hb.Face(raw.getvalue()))
+def shape(text, **features):
+    buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties()
+    hb.shape(font, buf, {'rclt': 0, **features})
+    return [g.codepoint for g in buf.glyph_infos]
+pairs = [a + b for case in (ascii_uppercase, ascii_lowercase) for a in case for b in case]
+ligatures = [p for p in pairs if shape(p, liga=1, calt=0) != shape(p, liga=0, calt=0)]
+alternates = [p for p in pairs if p not in ligatures and shape(p) != shape(p, liga=0, calt=0)]
+data = [
+    ['Uppercase', groups['Uppercase']], ['Lowercase', groups['Lowercase']], ['Ligatures', ligatures],
+    ['Contextual alternates', alternates],
+    ['Figures', groups['Figures']], ['Accented uppercase', accented['Uppercase']],
+    ['Accented lowercase', accented['Lowercase']], ['Punctuation & symbols', groups['Punctuation & symbols']],
+]
+(root / 'src/data').mkdir(parents=True, exist_ok=True)
+(root / 'src/data/glyphs.json').write_text(json.dumps(data, ensure_ascii=False))
+print([(k, len(v)) for k, v in data], sep='\n')

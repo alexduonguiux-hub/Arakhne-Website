@@ -1,0 +1,240 @@
+import { qrot } from './math.js'
+
+// Everything is projected in pixels around an object's own centre, with a long
+// lens, so a pose can be placed on the layout exactly where the design puts it.
+const common = `precision highp float;
+uniform vec4 uScreen;   // width, height, focal length, minimum mark radius (px)
+uniform vec3 uObject;   // centre x, centre y (px from top left), scale (px per metre)
+vec3 rot(vec4 q, vec3 p){ return p + 2.*cross(q.xyz, cross(q.xyz, p) + q.w*p); }
+vec4 place(vec3 p, float z){
+  float w = 1. - p.z*uObject.z/uScreen.z;
+  vec2 ndc = vec2(uObject.x*2./uScreen.x - 1., 1. - uObject.y*2./uScreen.y);
+  return vec4(ndc*w + p.xy*uObject.z*2./uScreen.xy, z*w, w);
+}`
+
+const spiderVertex = bones => `${common}
+uniform float uUnit;
+uniform vec4 uBones[${bones * 2}];
+attribute vec4 aPosition;
+attribute vec4 aNormal;
+attribute vec4 aInk;
+uniform bool uMarks;
+varying vec4 vStroke;
+void main(){
+  int slot = int((uMarks ? aInk.y : aPosition.w) + .5)*2;
+  vec4 q = uBones[slot];
+  vec3 p = rot(q, aPosition.xyz*uUnit) + uBones[slot+1].xyz;
+  float nz = rot(q, normalize(aNormal.xyz)).z;
+  float r = uMarks ? aPosition.w*uUnit : 0.;
+  gl_Position = place(p, -(p.z + 1.08*r)*4.2);
+  float radius = max(uScreen.w, 1.01*r*uObject.z/gl_Position.w);
+  float extent = ceil(radius + 1.)*2.;
+  gl_PointSize = extent;
+  float shade = uMarks ? aInk.x/255. : aNormal.w/127.*(1. - .25*pow(max(0., 1. - abs(nz)), 3.));
+  vStroke = vec4(shade, extent, radius, clamp((.64 + nz)*2.6, 0., 1.));
+}`
+
+const spiderFragment = `precision highp float;
+varying vec4 vStroke;
+uniform bool uMarks;
+uniform float uNight;
+void main(){
+  float a = 1.;
+  if (uMarks) a = vStroke.w*clamp(vStroke.z + .53 - length((gl_PointCoord - .5)*vStroke.y*vec2(1.05, .95)), 0., 1.);
+  float t = mix(vStroke.x, .99 - vStroke.x*.93, uNight);
+  gl_FragColor = vec4(clamp(vec3(t) + vec3(.004, 0., -.012), 0., 1.)*a, a);
+}`
+
+const silkVertex = `${common}
+uniform float uUnit;
+uniform vec4 uTurn;
+uniform float uOpen[12];
+uniform vec2 uFit;       // horizontal and vertical gather of the outer rings
+uniform float uAlpha;
+attribute vec4 aPosition;
+attribute vec4 aInk;
+varying vec3 vDot;
+float gather(float x, float k){ return abs(x) <= .155 ? x : sign(x)*(.155 + (abs(x) - .155)*k); }
+void main(){
+  int g = int(aInk.y + .5);
+  float f = uOpen[g];
+  vec3 p = aPosition.xyz*uUnit*f;
+  p.xy = vec2(gather(p.x, uFit.x), gather(p.y, uFit.y));
+  p = rot(uTurn, p);
+  gl_Position = f < .009 ? vec4(2., 2., 2., 1.) : place(p, 0.);
+  float r = aPosition.w*uUnit/16.*f*uObject.z/gl_Position.w;
+  float radius = sqrt(r*r + uScreen.w*uScreen.w);
+  float extent = ceil(radius + 1.)*2.;
+  gl_PointSize = extent;
+  float facing = .38 + .62*sqrt(abs(rot(uTurn, vec3(0., 0., 1.)).z));
+  float a = aInk.x/255.*min(1., f*3.)*facing*uAlpha;
+  if (aPosition.w > 0.) a *= min(1., (r + .007)/(.71*radius));
+  vDot = vec3(a, extent, radius);
+}`
+
+const threadVertex = `precision highp float;
+uniform vec4 uScreen;
+attribute vec4 aDot;     // x, y, radius, alpha
+varying vec3 vDot;
+void main(){
+  gl_Position = vec4(aDot.x*2./uScreen.x - 1., 1. - aDot.y*2./uScreen.y, 0., 1.);
+  float radius = sqrt(aDot.z*aDot.z + uScreen.w*uScreen.w);
+  float extent = ceil(radius + 1.)*2.;
+  gl_PointSize = extent;
+  vDot = vec3(aDot.w, extent, radius);
+}`
+
+const inkFragment = `precision highp float;
+varying vec3 vDot;
+uniform vec3 uInk;
+uniform bool uStroke;
+void main(){
+  float a = vDot.x;
+  if (!uStroke) a *= clamp(vDot.z + .5 - length((gl_PointCoord - .5)*vDot.y), 0., 1.);
+  gl_FragColor = vec4(uInk*a, a);
+}`
+
+export function createRenderer(gl, model) {
+  const { header, data } = model
+  const build = (vertex, fragment) => {
+    const program = gl.createProgram()
+    for (const [type, source] of [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]]) {
+      const shader = gl.createShader(type)
+      gl.shaderSource(shader, source)
+      gl.compileShader(shader)
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader))
+      gl.attachShader(program, shader)
+    }
+    gl.linkProgram(program)
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program))
+    const uniforms = {}
+    for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+      const { name } = gl.getActiveUniform(program, i)
+      uniforms[name.replace('[0]', '')] = gl.getUniformLocation(program, name)
+    }
+    return { program, u: uniforms, at: name => gl.getAttribLocation(program, name) }
+  }
+  const buffer = (array, target = gl.ARRAY_BUFFER, usage = gl.STATIC_DRAW) => {
+    const b = gl.createBuffer()
+    gl.bindBuffer(target, b)
+    gl.bufferData(target, array, usage)
+    return b
+  }
+  const enabled = new Set()
+  const bind = attributes => {
+    const next = new Set()
+    for (const [location, b, type, size = 4] of attributes) {
+      if (location < 0) continue
+      gl.bindBuffer(gl.ARRAY_BUFFER, b)
+      if (!enabled.has(location)) { gl.enableVertexAttribArray(location); enabled.add(location) }
+      gl.vertexAttribPointer(location, size, type, false, 0, 0)
+      next.add(location)
+    }
+    for (const l of [...enabled]) if (!next.has(l)) { gl.disableVertexAttribArray(l); enabled.delete(l) }
+  }
+
+  const spider = build(spiderVertex(header.slots.length), spiderFragment)
+  const silk = build(silkVertex, inkFragment)
+  const thread = build(threadVertex, inkFragment)
+
+  const surface = { p: buffer(data.surfacePosition), n: buffer(data.surfaceNormal), i: buffer(data.surfaceIndex, gl.ELEMENT_ARRAY_BUFFER), count: data.surfaceIndex.length }
+  const marks = { p: buffer(data.dotPosition), n: buffer(data.dotNormal), k: buffer(data.dotInk), count: data.dotInk.length / 4 }
+  const dots = { p: buffer(data.silkPosition), k: buffer(data.silkInk), count: data.silkInk.length / 4 }
+
+  // A faint continuous line under the stippled silk.
+  const lineP = [], lineK = []
+  for (const [group, first, count] of header.strands) {
+    const alpha = 255 * (group < 4 ? 0.2 : group === 11 ? 0.19 : 0.16)
+    for (let i = 0; i < count - 1; i++) for (const j of [i, i + 1]) {
+      const o = (first + j) * 3
+      lineP.push(data.strandPoints[o], data.strandPoints[o + 1], data.strandPoints[o + 2], 0)
+      lineK.push(alpha, group, 0, 0)
+    }
+  }
+  const lines = { p: buffer(Int16Array.from(lineP)), k: buffer(Uint8Array.from(lineK)), count: lineK.length / 4 }
+  const threadBuffer = gl.createBuffer(), threadLine = gl.createBuffer()
+
+  const bones = new Float32Array(header.slots.length * 8)
+  gl.enable(gl.CULL_FACE)
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+  gl.clearColor(0, 0, 0, 0)
+
+  return {
+    /** width and height in device pixels; every length in `scene` is in CSS pixels. */
+    render(width, height, dpr, scene) {
+      const { night } = scene
+      const ink = [18 + 220 * night, 18 + 217 * night, 18 + 212 * night].map(v => v / 255)
+      gl.viewport(0, gl.drawingBufferHeight - height, width, height)
+      gl.depthMask(true)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+      gl.disable(gl.DEPTH_TEST)
+      gl.enable(gl.BLEND)
+
+      const { web, line, body } = scene
+      if (web && web.alpha > 0.002) {
+        const hub = qrot(web.turn, [0, 0, header.center[2]])
+        gl.useProgram(silk.program)
+        gl.uniform4f(silk.u.uScreen, width, height, web.focal * dpr, 0.42 * Math.max(1, dpr * 0.75))
+        gl.uniform3f(silk.u.uObject, (web.x + hub[0] * web.size) * dpr, (web.y - hub[1] * web.size) * dpr, web.size * dpr)
+        gl.uniform1f(silk.u.uUnit, header.silkScale)
+        gl.uniform4fv(silk.u.uTurn, web.turn)
+        gl.uniform1fv(silk.u.uOpen, web.open)
+        gl.uniform2fv(silk.u.uFit, web.fit)
+        gl.uniform1f(silk.u.uAlpha, web.alpha)
+        gl.uniform3fv(silk.u.uInk, ink)
+        gl.uniform1i(silk.u.uStroke, 1)
+        bind([[silk.at('aPosition'), lines.p, gl.SHORT], [silk.at('aInk'), lines.k, gl.UNSIGNED_BYTE]])
+        gl.drawArrays(gl.LINES, 0, lines.count)
+        gl.uniform1i(silk.u.uStroke, 0)
+        bind([[silk.at('aPosition'), dots.p, gl.SHORT], [silk.at('aInk'), dots.k, gl.UNSIGNED_BYTE]])
+        gl.drawArrays(gl.POINTS, 0, dots.count)
+      }
+
+      if (line && line.dots.length) {
+        gl.useProgram(thread.program)
+        gl.uniform4f(thread.u.uScreen, width / dpr, height / dpr, 1, 0)
+        gl.uniform3fv(thread.u.uInk, ink)
+        gl.uniform1i(thread.u.uStroke, 1)
+        gl.bindBuffer(gl.ARRAY_BUFFER, threadLine)
+        gl.bufferData(gl.ARRAY_BUFFER, line.path, gl.DYNAMIC_DRAW)
+        bind([[thread.at('aDot'), threadLine, gl.FLOAT]])
+        gl.drawArrays(gl.LINE_STRIP, 0, line.path.length / 4)
+        gl.uniform1i(thread.u.uStroke, 0)
+        gl.uniform4f(thread.u.uScreen, width, height, 1, 0.42 * Math.max(1, dpr * 0.75))
+        for (let i = 0; i < line.dots.length; i++) if (i % 4 !== 3) line.dots[i] *= dpr
+        gl.bindBuffer(gl.ARRAY_BUFFER, threadBuffer)
+        gl.bufferData(gl.ARRAY_BUFFER, line.dots, gl.DYNAMIC_DRAW)
+        bind([[thread.at('aDot'), threadBuffer, gl.FLOAT]])
+        gl.drawArrays(gl.POINTS, 0, line.dots.length / 4)
+      }
+
+      if (body) {
+        header.slots.forEach((joint, slot) => {
+          bones.set(body.rotations[joint], slot * 8)
+          bones.set(body.translations[joint], slot * 8 + 4)
+        })
+        gl.useProgram(spider.program)
+        gl.uniform4f(spider.u.uScreen, width, height, body.focal * dpr, 0.64)
+        gl.uniform3f(spider.u.uObject, body.x * dpr, body.y * dpr, body.size * dpr)
+        gl.uniform1f(spider.u.uUnit, header.scale)
+        gl.uniform1f(spider.u.uNight, night)
+        gl.uniform4fv(spider.u.uBones, bones)
+        gl.enable(gl.DEPTH_TEST)
+        gl.disable(gl.BLEND)
+        gl.uniform1i(spider.u.uMarks, 0)
+        bind([[spider.at('aPosition'), surface.p, gl.SHORT], [spider.at('aNormal'), surface.n, gl.BYTE]])
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, surface.i)
+        gl.drawElements(gl.TRIANGLES, surface.count, gl.UNSIGNED_SHORT, 0)
+        gl.enable(gl.BLEND)
+        gl.depthMask(false)
+        gl.uniform1i(spider.u.uMarks, 1)
+        bind([[spider.at('aPosition'), marks.p, gl.SHORT], [spider.at('aNormal'), marks.n, gl.BYTE], [spider.at('aInk'), marks.k, gl.UNSIGNED_BYTE]])
+        gl.drawArrays(gl.POINTS, 0, marks.count)
+      }
+    },
+    clear() {
+      gl.depthMask(true)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+    },
+  }
+}

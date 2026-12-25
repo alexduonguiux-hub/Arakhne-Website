@@ -1,12 +1,12 @@
 import { menuStrokes } from './letters.js'
 import { createScript } from './script.js'
 import { clamp, cos, easeOut, lerp, max, min, ramp } from './math.js'
+import { CYCLE } from './story.js'
 
 // The menu. The page goes dark around her while she stays exactly where she is; then she
 // shoots the links out of silk, one after another. If she is not in the picture, she swings
 // down for it first. The canvas moves into the dialog for as long as it is open.
 const DARK = 0.4, LEAVE = 0.18 // seconds
-const CYCLE = 0.257 // metres climbed in one Descend clip
 
 export function createMenu({ renderer, canvas }) {
   const home = canvas.nextSibling, page = canvas.parentNode

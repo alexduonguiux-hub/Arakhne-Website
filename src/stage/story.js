@@ -10,7 +10,7 @@ import { atan2, clamp, cos, exp, glide, lerp, max, ramp, smooth, sin, PI } from 
 const CREAM = [237, 235, 230], MINT = [194, 222, 218], NIGHT = [18, 18, 18]
 const tones = [CREAM, CREAM, MINT, CREAM, NIGHT, CREAM, CREAM, MINT, MINT, CREAM]
 
-const CYCLE = 0.257 // metres climbed in one Descend clip
+export const CYCLE = 0.257 // metres of thread to one unit of `phase`
 const BIG = 1.035 // on the dark web she is drawn a touch larger than the silk
 const deg = PI / 180
 const between = (a, b, t) => {
@@ -139,7 +139,7 @@ function priced(L, t, q = 0, rate = 1) {
   const { begin, end } = L.bill, now = L.follow('bill', t > 0.3 ? end + 1.5 : 0, rate)
   const a = hang(L.threadBody), brace = 0.47 * L.H, leave = glide(clamp((now - end) / 1.4))
   const y = lerp(lerp(a.y, brace, glide(clamp(t / 0.8))), L.priceBody.y + 0.02 * L.H * q, leave)
-  // The Descend clip ends on whole cycles, so she comes to rest in the pose of the design.
+  // She has run out her thread by the end, so she comes to rest in the pose of the design.
   const phase = 2 * ((y - a.y) / (L.priceBody.y - a.y))
   return {
     prices: now,
@@ -165,7 +165,7 @@ const transitions = [
     web: t > 0.72 ? null : { ...count(L, 1), spin: 1 - ramp(t, 0, 0.7) },
     body: t < 0.06 ? null : arrive(L.mythBody, L, (t - 0.06) / 0.94), yaw: 0.16 * (1 - t) + 0.7 * sin(PI * t),
   }),
-  // 4 → 5: "ever since, she has continued to weave" — push in while the Weave clip bursts open.
+  // 4 → 5: "ever since, she has continued to weave" — push in while the web bursts open.
   (L, t) => {
     const e = glide(clamp(t / 0.95)), a = myth(L, 1), b = L.nightWeb
     const at = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), size: lerp(a.size, b.size, e) }

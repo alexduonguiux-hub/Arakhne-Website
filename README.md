@@ -22,15 +22,17 @@ npm run build
 |---|---|
 | `index.html` | All copy, prices and buy links |
 | `src/style.css` | Layout and type; `--u` is one pixel of the 1512 × 982 frames |
-| `src/stage/story.js` | The storyboard: position, zoom, clip and page colour for each beat and each transition |
+| `src/stage/story.js` | The storyboard: position, zoom, pose and page colour for each beat and each transition |
 | `src/stage/stage.js` | Scroll → picture, her pace, the pendulum, and the pointer (pull a strand, the thread or her) |
 | `src/stage/intro.js`, `script.js`, `letters.js` | The opening, and writing in silk: strands shot at the outlines of the title, the prices and the menu |
-| `src/stage/walk.js` | Her gait: feet on the strands, legs lifting in turn, always at the speed she covers ground |
+| `src/stage/legs.js` | Her eight legs: where each foot belongs in the design's own poses, and how the joints fold to put a foot somewhere else |
+| `src/stage/walk.js` | Her gait: two sets of four legs in turn (4-2-3-1 up each side), feet on the strands and clear of each other |
+| `src/stage/hang.js` | Her legs on the thread: hind legs letting out or drawing silk hand over hand, the rest feeling the air, and the start when she is touched |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
 | `src/stage/drapes.js` | The same cobwebs, scattered over some letters of the headlines; `src/data/cobwebs.json` says where |
-| `src/stage/model.js` | Plays and blends the model's own clips (Descend, Weave, Hold…, Flare) |
+| `src/stage/model.js` | Reads the packed model, places its joints, and opens the web as she spins it |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
 | `src/ui/` | Menu, type tester, glyph viewer and its outline drawing |
 | `src/data/`, `public/glyphs/` | Glyph names, outlines and contours, written by `scripts/fonts.py` |

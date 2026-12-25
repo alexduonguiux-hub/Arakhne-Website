@@ -9,9 +9,10 @@ import { createPoster } from './poster.js'
 import { createDrapes } from './drapes.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
-import { fidget } from './fidget.js'
-import { frame, isNight, layout, tone } from './story.js'
-import { clamp, cos, exp, floor, hypot, lerp, max, min, qaxis, qmul, qrot, ramp, sin } from './math.js'
+import { createHang, STARTLE } from './hang.js'
+import { LEGS, bend } from './legs.js'
+import { CYCLE, frame, isNight, layout, tone } from './story.js'
+import { clamp, cos, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
 
 const FIT = [0.65, 1.07] // the design gathers the outer web sideways into a near circle
 const NONE = 'a, button, input, select, textarea, label, dialog, summary, [contenteditable]'
@@ -36,6 +37,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const { header, data } = model
   const web = createWeb(model, FIT), silk = web.createMotion(), dragline = createThread()
   const renderer = createRenderer(gl, model, web)
+  const limbs = createHang()
   const walker = createWalker(web.footholds, {
     sway: p => silk.at(p),
     // Every footfall is felt in the strand.
@@ -45,9 +47,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const menu = createMenu({ renderer, canvas })
   const poster = createPoster(sheet, {
     canvas,
-    paint(picture, width, height, hold, dt) {
+    paint(picture, width, height, dt) {
       const before = shown
-      const scene = compose(picture, dt, hold, [0, 0])
+      const scene = compose(picture, dt, [0, 0])
       shown = before
       renderer.render(width, height, view.dpr, scene)
     },
@@ -56,7 +58,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const drapes = createDrapes(words)
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, quiet = 1, eager = 0
+  let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
   let colour = null, night = 0, flare = 0, shown = null, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0 }
@@ -126,29 +128,39 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     body.turn = lerp(body.turn, heading, clamp(body.planted * 2 - 1))
   }
 
-  function poseFor(body, dt, web, hold) {
-    const phase = body.phase - floor(body.phase + 1e-6)
-    const thread = body.weave < 1 ? model.pose('Descend', clamp(phase)) : null
-    const spin = body.spin ?? 1
-    const weave = body.weave > 0 ? model.pose('Weave', spin) : null
-    if (thread) thread.offset[1] = 0
-    if (weave) weave.offset[1] += 0.022
-    let pose = thread && weave ? model.mixPose(thread, weave, body.weave) : thread || weave
-    model.overlay(pose, 'HoldThread', hold, (1 - body.weave) * quiet)
-    model.overlay(pose, 'HoldWeb', hold, body.weave * clamp((spin - 0.9) * 10))
-    const ground = body.ground ?? web, feet = body.walker ?? walker // she walks on the web, unless she has ground of her own
-    if (body.planted > 0 && ground) {
-      const joints = feet.update({
+  /**
+   * Her pose, joint by joint. Off the ground hang.js moves her feet, on it the walker; between
+   * the two the feet change over, so the legs never pass through each other.
+   */
+  function poseFor(body, dt, web, motion, fright) {
+    const { planted } = body, ground = body.ground ?? web, feet = body.walker ?? walker // she walks on the web, unless she has ground of her own
+    let pose = null
+    // Feet that draw silk are not to walk on.
+    const drawing = body.drawing || 0, down = LEGS.map(leg => planted * (leg.j ? 1 : 1 - clamp(drawing * 1.6)))
+    if (planted < 1 || drawing > 0.01) {
+      const spin = body.spin ?? 1, stand = body.weave * ramp(spin, 0.18, 0.72)
+      pose = limbs.step(dt, clock, { stand, slide: body.slide || 0, restless: body.busy || 0, drawing, startled: fright })
+      if (web && motion.awake && stand > 0) {
+        // Sitting on the web, she keeps hold of it where it moves.
+        const k = body.size / web.size, x = (body.x - web.x) / web.size, y = (web.y - body.y) / web.size, [bx, by] = motion.at([x, y])
+        pose = { ...pose, feet: pose.feet.map(f => { const [u, v] = motion.at([x + f[0] * k, y + f[1] * k]); return [f[0] + ((u - 0.85 * bx) / k) * stand, f[1] + ((v - 0.85 * by) / k) * stand, f[2]] }) }
+      }
+    } else limbs.reset()
+    if (planted > 0 && ground) {
+      const walk = feet.update({
         x: (body.x - ground.x) / ground.size, y: (ground.y - body.y) / ground.size, turn: body.turn, size: body.size / ground.size,
-      }, dt, clock, header.center[2])
-      const walk = { joints: pose.joints.slice(), offset: [...joints.shift, 0] }
-      for (const j in joints) if (j >= 0) walk.joints[j] = joints[j]
-      walk.joints[0] = joints.root
-      walk.joints[1] = joints.abdomen
-      joints.palp.forEach((angle, i) => { walk.joints[43 + 2 * i] = qmul(walk.joints[43 + 2 * i], qaxis(1, 0, 0, angle)) })
-      pose = model.mixPose(pose, walk, body.planted)
+      }, dt, clock, header.center[2], fright)
+      const mix = (a, b) => a.map((v, i) => lerp(v, b[i], planted)), legs = (a, b) => a.map((v, i) => lerp(v, b[i], down[i]))
+      pose = !pose ? walk : {
+        feet: pose.feet.map((f, i) => f.map((v, k) => lerp(v, walk.feet[i][k], down[i]))), knee: legs(pose.knee, walk.knee), curl: legs(pose.curl, walk.curl), palps: mix(pose.palps, walk.palps),
+        stand: lerp(pose.stand, walk.stand, planted), shift: mix(pose.shift, walk.shift), root: qmix(pose.root, walk.root, planted), abdomen: qmix(pose.abdomen, walk.abdomen, planted),
+      }
     } else if (dt) feet.reset()
-    return pose
+    const joints = Array.from({ length: model.count }, () => [0, 0, 0, 1]), level = qinv(pose.root)
+    joints[0] = pose.root; joints[1] = pose.abdomen
+    pose.palps.forEach((angle, i) => { joints[43 + 2 * i] = qaxis(1, 0, 0, angle); joints[44 + 2 * i] = qaxis(1, 0, 0, -0.4 * angle) })
+    LEGS.forEach((leg, i) => bend(leg, qrot(level, sub(pose.feet[i], pose.shift)), { stand: pose.stand, knee: pose.knee[i], curl: pose.curl[i] }, joints))
+    return { joints, offset: pose.shift }
   }
 
   // The dragline: ink marks fixed to the thread, so she slides along it.
@@ -176,7 +188,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   const lens = size => 1.72 * size // focal length the model was drawn for
 
-  function compose(picture, dt, hold, parallax) {
+  function compose(picture, dt, parallax) {
     const { web, body, motion } = picture, main = motion === silk // not the poster's
     const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * (body?.on === 'thread' || !web ? 1 : 0.45)),
       qaxis(0, 1, 0, picture.yaw + parallax[0] * (web ? 0.4 : 1)))
@@ -192,9 +204,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
         body.x += dx * k; body.y -= dy * k
       }
       if (main) steer(body, dt)
-      const pose = poseFor(body, dt, web, hold)
-      if (main) model.flare(pose, flare, 1 - body.planted)
-      if (body.busy) fidget(pose, clock, body.busy)
+      const pose = poseFor(body, dt, web, motion, main ? flare : 0)
       let { x, y } = body, z = 0
       const loose = body.thread * (1 - body.weave * (web ? 1 : 0))
       if (web && loose < 1) {
@@ -255,13 +265,18 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     dragline.step(dt)
 
     const { body } = picture
-    const travel = body && lastPhase != null && dt ? Math.abs(body.phase - lastPhase) / dt : 0
-    lastPhase = body ? body.phase : null
-    quiet += ((reduced ? 0 : 1 - clamp(travel * 3)) - quiet) * (1 - exp(-dt * 6))
+    const rolled = body && lastPhase != null && dt ? clamp((body.phase - lastPhase) / dt, -6, 6) : 0, travel = Math.abs(rolled)
+    const spinning = body && lastSpin != null && dt ? clamp(Math.abs((body.spin ?? 1) - lastSpin) / dt * 2.5) : 0
+    lastPhase = body ? body.phase : null; lastSpin = body ? body.spin ?? 1 : null
     // Sliding along her thread sets her legs going, the faster the busier; they calm down after her.
     const rush = jump ? 0 : clamp(travel * 1.6)
     eager += (rush - eager) * (1 - exp(-dt * (rush > eager ? 9 : 1.8)))
-    if (body) body.busy = reduced ? 0 : max(body.busy || 0, eager * (1 - body.planted) * (1 - 0.35 * body.weave))
+    if (body) {
+      body.busy = reduced ? 0 : max(body.busy || 0, eager * (1 - body.planted) * (1 - 0.35 * body.weave), 0.6 * spinning * (1 - body.planted))
+      body.slide = reduced || jump ? 0 : rolled * CYCLE
+      // Silk for a web, or for a line of text.
+      body.drawing = reduced || jump ? 0 : max(body.weave * body.busy, spinning * (1 - body.planted))
+    }
 
     // A light pendulum, pushed by the pointer and by scrolling.
     if (reduced) swing.a = swing.v = swing.lag = 0
@@ -272,7 +287,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       swing.lag += (swing.v - swing.lag) * (1 - exp(-dt * 8))
       pointer.x += (pointer.tx - pointer.x) * (1 - exp(-dt * 4))
       pointer.y += (pointer.ty - pointer.y) * (1 - exp(-dt * 4))
-      if (flare) { flare += dt; if (flare > model.clips.Flare.duration) flare = 0 }
+      if (flare) { flare += dt; if (flare > STARTLE) flare = 0 }
     }
 
     // Colours turn in about half a second, whatever the scroll does.
@@ -292,8 +307,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     } else aim = 0
 
     drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, ...ground })
-    const hold = clock / 6
-    if (poster.step(dt, { hold, still: reduced })) blank = false
+    if (poster.step(dt, { still: reduced })) blank = false
     webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
@@ -301,7 +315,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     } else {
       blank = false
       const sway = body?.on === 'thread' ? 0.12 * sin(clock * 0.53) : 0
-      const scene = compose(picture, dt, hold, [pointer.x + (reduced ? 0 : sway), pointer.y])
+      const scene = compose(picture, dt, [pointer.x + (reduced ? 0 : sway), pointer.y])
       const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
         scene.script = { name, x, y, now, radius }
         // Every shot kicks her back a little.

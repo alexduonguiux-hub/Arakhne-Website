@@ -99,33 +99,21 @@ put('silkInk', Uint8Array.from(silkInk))
 put('lineDots', Float32Array.from(lineDots))
 put('strandPoints', Int16Array.from(strandPoints, Math.round))
 
-// Clips: joint rotations as int16 quaternions, root offset and web opening as floats.
-const keep = ['Flare', 'Descend', 'Weave', 'HoldThread', 'HoldWeb']
+// The web opens up as in the model's Weave clip. Her own movements are not taken from the
+// clips: src/stage/legs.js, hang.js and walk.js make them.
 const webNodes = gltf.nodes.flatMap((n, i) => (n.extras?.role && n.extras.role !== 'line' ? [i] : []))
-const clips = keep.map(name => {
-  const clip = gltf.animations.find(a => a.name === name)
-  const times = read(clip.samplers[0].input), frames = times.length
-  const rotation = new Int16Array(frames * joints.length * 4)
-  for (let f = 0; f < frames; f++) for (let j = 0; j < joints.length; j++) rotation[(f * joints.length + j) * 4 + 3] = 32767
-  const offset = new Float32Array(frames * 3), web = new Float32Array(frames * webNodes.length)
-  for (const { sampler, target } of clip.channels) {
-    const out = read(clip.samplers[sampler].output)
-    if (target.path === 'rotation' && target.node < joints.length) {
-      for (let f = 0; f < frames; f++) for (let k = 0; k < 4; k++) rotation[(f * joints.length + target.node) * 4 + k] = Math.round(out[f * 4 + k] * 32767)
-    } else if (target.path === 'translation' && target.node === 0) offset.set(out)
-    else if (target.path === 'scale' && webNodes.includes(target.node)) {
-      const g = webNodes.indexOf(target.node)
-      for (let f = 0; f < frames; f++) web[f * webNodes.length + g] = out[f * 3]
-    }
-  }
-  put(name + '.rotation', rotation)
-  put(name + '.offset', offset)
-  put(name + '.web', web)
-  return { name, duration: times[frames - 1], frames }
-})
+const weave = gltf.animations.find(a => a.name === 'Weave'), frames = read(weave.samplers[0].input).length
+const opening = new Float32Array(frames * webNodes.length)
+for (const { sampler, target } of weave.channels) {
+  const g = webNodes.indexOf(target.node)
+  if (target.path !== 'scale' || g < 0) continue
+  const out = read(weave.samplers[sampler].output)
+  for (let f = 0; f < frames; f++) opening[f * webNodes.length + g] = out[f * 3]
+}
+put('opening', opening)
 
 const header = {
-  scale: 1 / MM, silkScale: 1 / SILK, slots, strands, clips, groups: webNodes.length,
+  scale: 1 / MM, silkScale: 1 / SILK, slots, strands, groups: webNodes.length,
   joints: joints.map(n => ({ name: n.name, at: n.translation, children: n.children || [] })),
   attach: gltf.extras.silk.attach, center: gltf.extras.silk.center, layout,
 }

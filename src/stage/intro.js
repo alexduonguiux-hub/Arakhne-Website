@@ -1,11 +1,11 @@
 import { titleStrokes } from './letters.js'
 import { createScript } from './script.js'
 import { clamp, cos, easeOut, max, ramp } from './math.js'
+import { CYCLE } from './story.js'
 
 // The opening: she drops in on her thread and shoots the hero title out of silk. As soon
 // as a word is whole, the real text takes its place.
 const DROP = 1.15
-const CYCLE = 0.257 // metres climbed in one Descend clip
 
 export function createIntro({ renderer, words, onEnd }) {
   let script = null, now = 0, rush = 1, on = true, aim = 0

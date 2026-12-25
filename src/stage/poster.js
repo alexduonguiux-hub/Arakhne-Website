@@ -48,7 +48,7 @@ export function createPoster({ card, stage, cover }, { canvas, paint }) {
       if (take) motion.take(hit)
       return { on: 'silk', pull: (dx, dy) => motion.pull(dx / size, -dy / size), release: () => motion.release() }
     },
-    step(dt, { hold, still }) {
+    step(dt, { still }) {
       const shaking = cobweb.motion.awake
       cobweb.motion.step(dt)
       if (!visible) return false
@@ -84,7 +84,7 @@ export function createPoster({ card, stage, cover }, { canvas, paint }) {
       paint({
         night: 1, yaw: 0, pitch: 0,
         body: { x: ground.x + her.x * c, y: ground.y + her.y * c, size: ground.size, turn: her.turn, on: 'page', phase: 0, weave: 1, planted: 1, thread: 0, walker, ground },
-      }, stage.width, stage.height, hold, min(0.05, since))
+      }, stage.width, stage.height, min(0.05, since))
       since = 0
       const ctx = stage.getContext('2d')
       ctx.clearRect(0, 0, stage.width, stage.height)

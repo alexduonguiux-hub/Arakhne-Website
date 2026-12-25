@@ -53,7 +53,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     },
   })
 
-  const drapes = createDrapes()
+  const drapes = createDrapes(words)
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, quiet = 1, eager = 0
@@ -93,7 +93,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     canvas.height = Math.round(m.canvasH * dpr)
     poster.resize(dpr)
     drapes.layout(dpr)
-    if (intro?.on) intro.layout(m.titleBox)
+    if (intro?.on) intro.layout(m.titleBox, drapes.trims())
     menu.layout()
     // The prices, three lines of them, for her to write.
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
@@ -291,7 +291,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       body.lean += aim
     } else aim = 0
 
-    drapes.step(dt, { moved: scrollAt - previous, still: reduced, ...ground })
+    drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, ...ground })
     const hold = clock / 6
     if (poster.step(dt, { hold, still: reduced })) blank = false
     webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null

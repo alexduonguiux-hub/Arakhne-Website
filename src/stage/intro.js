@@ -24,12 +24,14 @@ export function createIntro({ renderer, words, onEnd }) {
     finish,
     /** Someone is in a hurry: play the rest quickly. */
     hurry() { rush = 5 },
-    /** Reads the title from the page as set, and decides when each contour is drawn. */
-    layout(box) {
+    /** How much of a word's cobweb is there, and how far the word itself has filled in. */
+    made(w) { return on && script ? { spun: clamp((now - script.making[w][0]) / (script.making[w][1] - script.making[w][0])), filled: ramp(now, script.done[w], script.done[w] + 0.5) } : null },
+    /** Reads the title from the page as set, and decides when each contour is drawn; `trims` are the threads of its cobwebs. */
+    layout(box, trims) {
       if (!on) return
       const strokes = titleStrokes(words, box, max(1.7, box.width / 700))
       if (!strokes.length) return finish()
-      script = createScript(strokes, { begin: 1.15, span: 1.75, mess: 0.18 })
+      script = createScript(strokes, { begin: 1.15, span: 1.75, mess: 0.18, trims })
       renderer.setScript('title', script)
     },
     step(dt) {

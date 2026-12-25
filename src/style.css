@@ -173,8 +173,8 @@ html { touch-action: pan-y pinch-zoom; }
 [data-hand='closed'], [data-hand='closed'] * { cursor: grabbing; }
 
 /* Old cobwebs over the headlines (src/stage/drapes.js) */
-.cobweb { position: absolute; pointer-events: none; transition: opacity 1.4s; }
-.loading .cobweb { opacity: 0; }
+.cobweb { position: absolute; pointer-events: none; }
+.loading .cobweb { visibility: visible; }
 .languages h2, .specimens__set .display { position: relative; }
 
 /* 1–2 */

@@ -2,7 +2,7 @@ import spots from '../data/cobwebs.json'
 import outlines from '../data/outlines.json'
 import { createCobweb } from './cobweb.js'
 import { place } from './letters.js'
-import { clamp, max, min } from './math.js'
+import { clamp, floor, lerp, max, min } from './math.js'
 
 // The poster's kind of cobweb, scattered over a few letters of the headlines. Each hangs from
 // the letters themselves: src/data/cobwebs.json says where, in ems from the first letter's
@@ -24,7 +24,10 @@ function find(element, text) {
   return null
 }
 
-export function createDrapes() {
+const blend = (a, b, t) => { const p = a.match(/\d+/g), q = b.match(/\d+/g); return `rgb(${p.map((v, k) => Math.round(lerp(+v, +q[k], t))).join(' ')})` }
+
+/** `words` are the words of the hero title, whose cobwebs are spun along with them. */
+export function createDrapes(words) {
   const drapes = spots.flatMap((spot, n) => {
     const home = document.querySelector(spot.in)
     if (!home) return []
@@ -39,7 +42,7 @@ export function createDrapes() {
     canvas.className = 'cobweb'
     canvas.setAttribute('aria-hidden', 'true')
     home.append(canvas)
-    const drape = { spot, home, canvas, cobweb, box, middle, letters: outlines.cobwebs[n], em: 0, on: false, visible: false, stale: true, colours: '' }
+    const drape = { spot, home, canvas, cobweb, box, middle, letters: outlines.cobwebs[n], em: 0, word: -1, spun: 1, on: false, visible: false, stale: true, colours: '' }
     new IntersectionObserver(([e]) => { drape.visible = e.isIntersecting }, { rootMargin: '10% 0px' }).observe(canvas)
     return [drape]
   })
@@ -81,9 +84,18 @@ export function createDrapes() {
         Object.assign(canvas.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` })
         // The middle of the net on this canvas.
         d.x = left - x + (d.middle[0] - box.left) * em; d.y = top - y + (box.top - d.middle[1]) * em
+        d.left = x; d.top = y
+        d.word = words.indexOf(range.startContainer.parentNode)
         d.shape = letters(d)
         d.stale = true
       }
+    },
+    /** The stout threads over the hero title, in px from its corner, for the strands that lay them. */
+    trims() {
+      return drapes.filter(d => d.on && d.word >= 0).flatMap(d => d.cobweb.cables.map(({ points, ...when }) => {
+        const size = d.em / METRES, line = points.map(([x, y]) => [d.left + d.x + x * size, d.top + d.y - y * size]), last = line.length - 1
+        return { ...when, word: d.word, points: Array.from({ length: 61 }, (_, i) => { const u = (i / 60) * last, k = min(last - 1, floor(u)); return [0, 1].map(c => lerp(line[k][c], line[k + 1][c], u - k)) }) }
+      }))
     },
     pick(x, y, reach, take) {
       for (const d of drapes) {
@@ -95,23 +107,27 @@ export function createDrapes() {
       }
       return null
     },
-    /** `moved` is how far the page has scrolled since the last frame, in px. */
-    step(dt, { moved, ink, paper, still }) {
+    /** `moved` is how far the page has scrolled since the last frame, in px; `made` tells how far a word of the title is, while it is being spun. */
+    step(dt, { moved, ink, paper, still, made }) {
       const colours = ink + paper
       wind += ((dt && !still ? clamp(moved / dt / 900, -1.6, 1.6) : 0) - wind) * min(1, dt * 12)
       tick++
       for (const [n, d] of drapes.entries()) {
         const { motion } = d.cobweb
         if (seen(d) && Math.abs(wind) > 0.04) motion.kick(0, 0, (Math.random() - 0.5) * 0.5 * Math.abs(wind) * dt * 10, wind * dt * (1.6 + 1.2 * Math.random()), 0.3)
-        d.stale ||= motion.awake || colours !== d.colours
+        const making = d.word < 0 ? null : made?.(d.word), before = d.spun
+        d.spun = making ? making.spun : min(1, d.spun + dt * 3)
+        d.stale ||= motion.awake || colours !== d.colours || d.spun !== before || (making && making.filled < 1)
         motion.step(dt)
         // Silk drifts slowly: every other frame will do, and the cobwebs take turns.
-        if (!seen(d) || !d.stale || (motion.awake && d !== inHand && (tick + n) % 2)) continue
+        if (!seen(d) || !d.stale || ((motion.awake || making) && d !== inHand && (tick + n) % 2)) continue
         d.stale = false; d.colours = colours
         const ctx = d.canvas.getContext('2d'), size = d.em * dpr
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, d.canvas.width, d.canvas.height)
-        d.cobweb.draw(ctx, { x: d.x * dpr, y: d.y * dpr, size: size / METRES, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, haze: size / 420, dust: 0.66, paper, ink, shape: d.shape })
+        d.cobweb.draw(ctx, { x: d.x * dpr, y: d.y * dpr, size: size / METRES, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, haze: size / 420, dust: 0.66, ink, shape: d.shape, spun: d.spun,
+          // Until its word has filled in, all of the silk lies on the bare page.
+          paper: making && making.filled < 1 ? blend(ink, paper, making.filled) : paper })
       }
     },
   }

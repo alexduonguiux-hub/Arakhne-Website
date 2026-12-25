@@ -7,8 +7,10 @@ const FLIGHT = 0.2, LET_GO = 0.3 // seconds a strand takes to reach the page, an
 /**
  * `strokes` are [{ word, points }] in px. They are drawn between `begin` and about
  * `begin + span`, roughly in the order of their words; `mess` is how far they stray from it.
+ * `trims` are threads that belong to a word and are drawn elsewhere, with `from` and `time` as
+ * shares of the word's own time: only the strands that lay them are shown here.
  */
-export function createScript(strokes, { begin, span, mess, seed = 7 }) {
+export function createScript(strokes, { begin, span, mess, trims = [], seed = 7 }) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const longest = max(...strokes.map(s => s.points.length)), last = max(1, ...strokes.map(s => s.word))
   const lines = strokes.map(s => ({
@@ -17,15 +19,18 @@ export function createScript(strokes, { begin, span, mess, seed = 7 }) {
   }))
   /** When each word is whole and the set text can take its place. */
   const done = Array.from({ length: last + 1 }, (_, w) => max(...lines.filter(s => s.word === w).map(s => s.from + s.time)) + 0.1)
+  /** While a word is being made, and what hangs on it. */
+  const making = done.map((end, w) => [min(...lines.filter(s => s.word === w).map(s => s.from)), end + 0.25])
   const marks = [], joins = []
   for (const s of lines) s.points.forEach(([x, y], i) => {
     if (i) joins.push(marks.length / 4 - 1, marks.length / 4)
     marks.push(x, y, s.from + (s.time * i) / s.points.length, done[s.word] + 0.3)
   })
+  for (const t of trims) { const [a, b] = making[t.word]; lines.push({ ...t, from: lerp(a, b, t.from), time: (b - a) * t.time, sway: random() * 6.3, bow: (random() - 0.5) * 0.3 }) }
   let before = 0
 
   return {
-    marks: Float32Array.from(marks), joins: Uint16Array.from(joins), done, begin, end: max(...done),
+    marks: Float32Array.from(marks), joins: Uint16Array.from(joins), done, making, begin, end: max(...done),
 
     /** Middle of what is being drawn, 0 at `x = 0`, or null between shots. */
     middle(now) {

@@ -18,11 +18,14 @@ const SHEETS = [
   { a: [[0, 0.5], [0, 0.72]], b: [[1, 0.62], [1, 0.8]], pull: [0.52, 1.5], bow: 0.1, dense: 0.34, seed: 41 }, // slung right across
 ]
 const S = 6, T = 9, STEPS = 13
+const LAY = 0.4 // share of the spinning that one thread takes
+/** When a thread is begun, 0–0.6 of the way through the spinning: the same for the same thread every time. */
+const begun = point => { const v = sin(point * 12.9898) * 43758.5453; return (v - floor(v)) * (1 - LAY) }
 
 export function createCobweb({ width, left, top, sheets = SHEETS }) {
   const nodes = [], pinned = [], edges = []
   // Threads are runs of STEPS points: rest place, the four nodes that carry it, their shares.
-  const rest = [], carry = [], share = [], styles = new Map(), motes = []
+  const rest = [], carry = [], share = [], styles = new Map(), motes = [], cables = []
   let points = 0
   const metres = ([x, y]) => [left + x * width, top - y * width]
   const style = (alpha, wide, count = STEPS) => {
@@ -66,7 +69,7 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
     for (let i = 0; i < some(20); i++) { const s = random() ** 0.8 * 0.95; lay(u => [s, u], 0.01, 0.013, [16, 26, 40][floor(random() * 3)]) }
     // Arcs, crowded towards the free edge, which ends in a few stouter cables.
     for (let i = 0; i < some(74); i++) { const s = i % 3 ? random() : 1 - random() ** 2.2 * 0.5, e = (random() - 0.5) * 0.14; lay(u => [s + e * u, u], 0.007 + random() * 0.007, shade(0.1 + random() * 0.26), 0.5) }
-    for (let i = 0; i < some(6); i++) { const s = 1 - random() * 0.12; lay(u => [s, u], 0.006, shade(0.4 + random() * 0.25), 0.9) }
+    for (let i = 0; i < some(6); i++) { const s = 1 - random() * 0.12; cables.push(points); lay(u => [s, u], 0.006, shade(0.4 + random() * 0.25), 0.9) }
     // Fans running out of the corner.
     for (let i = 0; i < some(26); i++) { const t = 0.08 + random() * 0.84, e = (random() - 0.5) * 0.3, to = 0.5 + random() * 0.5; lay(u => [u * to, t + e * u], 0.008, shade(0.1 + random() * 0.24), 0.5) }
     // Strays that cross everything else at any angle.
@@ -90,8 +93,8 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
   const net = createNet({ nodes, edges, pinned, spring })
   const motion = net.createMotion(), at = new Float32Array(points * 2)
 
-  /** Draws the sheets. `size` is px per metre, x and y the hub on this canvas; `shape` is what the silk is pale on. */
-  function draw(ctx, { x, y, size, unit, haze = 0, dust = 1, paper, ink, shape }) {
+  /** Draws the sheets. `size` is px per metre, x and y the hub on this canvas; `shape` is what the silk is pale on; `spun` is how much of it is there yet. */
+  function draw(ctx, { x, y, size, unit, haze = 0, dust = 1, paper, ink, shape, spun = 1 }) {
     const d = motion.shown
     for (let i = 0; i < points; i++) {
       const a = carry[i * 2] * 2, b = carry[i * 2 + 1] * 2, g = share[i * 2], h = share[i * 2 + 1]
@@ -115,17 +118,24 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
         for (let r = 0; r < runs.length; r += 2) {
           // Haze has to build up pass by pass, so each of its strokes is separate.
           if (wide > 5 && r) { ctx.stroke(); ctx.beginPath() }
+          const laid = spun < 1 ? min(1, (spun - begun(runs[r])) / LAY) * (runs[r + 1] - 1) : runs[r + 1] - 1, whole = floor(laid)
+          if (laid <= 0) continue
           let i = runs[r] * 2
-          const end = i + runs[r + 1] * 2 - 2
+          const end = i + whole * 2
           ctx.moveTo(at[i], at[i + 1])
           for (i += 2; i < end; i += 2) ctx.quadraticCurveTo(at[i], at[i + 1], (at[i] + at[i + 2]) / 2, (at[i + 1] + at[i + 3]) / 2)
           ctx.lineTo(at[end], at[end + 1])
+          if (laid > whole) ctx.lineTo(mix(at[end], at[end + 2], laid - whole), mix(at[end + 1], at[end + 3], laid - whole))
         }
         ctx.stroke()
       }
-      for (const [i, radius, alpha] of motes) { ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(at[i * 2], at[i * 2 + 1], radius * unit * dust, 0, 2 * PI); ctx.fill() }
+      for (const [i, radius, alpha] of motes) { if (spun < 1 && spun < begun(i) + LAY) continue; ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(at[i * 2], at[i * 2 + 1], radius * unit * dust, 0, 2 * PI); ctx.fill() }
       ctx.restore()
     }
   }
-  return { nearest: net.nearest, motion, draw, size: [nodes.length, edges.length, points] }
+  return {
+    nearest: net.nearest, motion, draw, size: [nodes.length, edges.length, points],
+    /** The stoutest threads at rest, in metres, each with its part of the spinning. */
+    cables: cables.map(p => ({ from: begun(p), time: LAY, points: Array.from({ length: STEPS }, (_, i) => [rest[(p + i) * 2], rest[(p + i) * 2 + 1]]) })),
+  }
 }

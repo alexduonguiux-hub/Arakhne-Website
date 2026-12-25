@@ -24,10 +24,11 @@ npm run build
 | `src/style.css` | Layout and type; `--u` is one pixel of the 1512 × 982 frames |
 | `src/stage/story.js` | The storyboard: position, zoom, clip and page colour for each beat and each transition |
 | `src/stage/stage.js` | Scroll → picture, her pace, the pendulum, and the pointer (pull a strand, the thread or her) |
-| `src/stage/intro.js`, `script.js`, `letters.js` | The opening, and writing in silk: strands shot at the outlines of the title and the prices |
+| `src/stage/intro.js`, `script.js`, `letters.js` | The opening, and writing in silk: strands shot at the outlines of the title, the prices and the menu |
 | `src/stage/walk.js` | Her gait: feet on the strands, legs lifting in turn, always at the speed she covers ground |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
-| `src/stage/poster.js`, `cobweb.js`, `thrash.js` | The specimen poster: its own web, the old cobwebs over it, and the struggle when she is poked |
+| `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
+| `src/stage/poster.js`, `cobweb.js`, `wisps.js`, `thrash.js` | The specimen poster: its own web, the old cobwebs over it, the torn veils that blow about as the page scrolls, and the struggle when she is poked |
 | `src/stage/model.js` | Plays and blends the model's own clips (Descend, Weave, Hold…, Flare) |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
 | `src/ui/` | Menu, type tester, glyph viewer |
@@ -58,7 +59,7 @@ The source model is not in the repository. Put the export at `model/Vespera-Ink.
 npm run model
 ```
 
-After a new version of the fonts or a change to the hero title or the price lines (needs `pip install fonttools brotli uharfbuzz skia-pathops`):
+After a new version of the fonts or a change to the hero title, the menu or the price lines (needs `pip install fonttools brotli uharfbuzz skia-pathops`):
 
 ```bash
 python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2

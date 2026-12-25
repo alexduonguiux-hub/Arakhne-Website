@@ -4,6 +4,7 @@ import { createWeb } from './silk.js'
 import { createThread } from './thread.js'
 import { createWalker } from './walk.js'
 import { createIntro } from './intro.js'
+import { createMenu } from './menu.js'
 import { createPoster } from './poster.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
@@ -40,6 +41,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     onStep: (p, vx, vy) => silk.kick(p[0], p[1], vx * 0.16 + (Math.random() - 0.5) * 0.05, vy * 0.16 - 0.05, 0.028),
   })
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
+  const menu = createMenu({ renderer, canvas })
   const poster = createPoster(sheet, {
     web, canvas,
     paint(picture, width, height, parallax, hold) {
@@ -88,6 +90,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     canvas.height = Math.round(m.canvasH * dpr)
     poster.resize(dpr)
     if (intro?.on) intro.layout(m.titleBox)
+    menu.layout()
     // The prices, three lines of them, for her to write.
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
     bill = strokes.length ? createScript(strokes, { begin: 0.75, span: 1.9, mess: 0.4 }) : null
@@ -223,13 +226,15 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   function step(dt) {
     const reduced = still.matches
     if (!reduced) clock += dt
-    const target = clamp(scrollY, 0, view.end)
+    menu.step(dt)
+    // Behind the menu everything stays as it was.
+    const target = menu.on && scrollAt != null ? scrollAt : clamp(scrollY, 0, view.end)
     const jump = scrollAt == null || Math.abs(target - scrollAt) > view.H * 6, previous = jump ? target : scrollAt
     // Follow the page closely; jump when it moves by several screens at once.
     if (jump) paces = {}
     scrollAt = reduced || jump ? target : previous + (target - previous) * (1 - exp(-dt * 13))
     if (Math.abs(target - scrollAt) < 0.05) scrollAt = target
-    Object.assign(tempo, { dt, instant: reduced || tempo.settling })
+    Object.assign(tempo, { dt: menu.on ? 0 : dt, instant: reduced || tempo.settling })
 
     const { i, t, q } = locate(scrollAt)
     let picture = frame(L, i, t, q), opening = intro?.on
@@ -241,6 +246,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
         picture = intro.act(picture, L)
       }
     }
+    if (menu.on) picture = menu.act(picture, L)
     silk.step(dt)
     dragline.step(dt)
 
@@ -269,11 +275,11 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const goal = tone(i, t), ease = colour && !reduced ? 1 - exp(-dt * 8) : 1
     colour = goal.map((v, k) => (colour && Math.abs(v - colour[k]) > 0.4 ? lerp(colour[k], v, ease) : v))
     night += ((isNight(goal) ? 1 : 0) - night) * ease
-    picture.night = night
+    picture.night = lerp(night, 1, picture.dark ?? 0)
     picture.motion = silk
 
     // Each price line is set in type as soon as its silk is whole.
-    const writing = bill && picture.prices > 0 && picture.prices < bill.end + 1 ? bill : null
+    const writing = !menu.on && bill && picture.prices > 0 && picture.prices < bill.end + 1 ? bill : null
     onFrame({ scroll: scrollAt, tone: colour, title: picture.title, prices: prices.map((_, n) => (bill ? ramp(picture.prices, bill.done[n], bill.done[n] + 0.45) : 1)) })
     if (writing && body && !reduced) {
       const middle = writing.middle(picture.prices)
@@ -291,13 +297,14 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       blank = false
       const sway = body?.on === 'thread' ? 0.12 * sin(clock * 0.53) : 0
       const scene = compose(picture, dt, hold, [pointer.x + (reduced ? 0 : sway), pointer.y])
-      const spray = (name, script, now, x, y) => {
-        scene.script = { name, x, y, now, radius: max(0.4, 0.0045 * view.titleSize) }
+      const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
+        scene.script = { name, x, y, now, radius }
         // Every shot kicks her back a little.
         scene.strands = script.air(scene.tip, x, y, now, way => dragline.nudge(clamp(-way * 0.03, -20, 20), -16))
       }
       if (opening && intro.on && scene.tip) spray('title', intro.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
       if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - scrollY)
+      if (menu.on && menu.script && scene.tip) spray('menu', menu.script, menu.now, 0, 0, menu.radius)
       if (webNow) webNow.turn = scene.web.turn
       renderer.render(canvas.width, canvas.height, view.dpr, scene)
       canvas.style.opacity = picture.opacity
@@ -381,7 +388,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   }
   addEventListener('pointerup', letGo)
   addEventListener('pointercancel', letGo)
-  for (const type of ['wheel', 'keydown', 'pointerdown', 'touchmove']) addEventListener(type, () => intro?.on && intro.hurry(), { passive: true })
+  for (const type of ['wheel', 'keydown', 'pointerdown', 'touchmove']) addEventListener(type, () => { if (intro?.on) intro.hurry(); if (menu.on) menu.hurry() }, { passive: true })
 
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(raf)
@@ -395,8 +402,15 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   return {
     resize,
     poke: poster.poke,
+    openMenu(dialog) {
+      menu.open(dialog, shown, view)
+      step(0) // the canvas has just moved in the page
+    },
+    /** With `go` (which moves the page) the dark lifts on the new place. */
+    closeMenu(go) { menu.close(go && (() => { go(); scrollAt = colour = null })) },
+    menuClosed: menu.end,
     get marks() { return view.marks },
-    get state() { return { held: held?.on, shown, web: webNow, silk: silk.awake, intro: intro?.on ? intro.now : null, paces } },
+    get state() { return { held: held?.on, shown, web: webNow, silk: silk.awake, intro: intro?.on ? intro.now : null, menu: menu.on ? menu.now : null, paces } },
     /** Stops the loop and draws one settled frame, for screenshots. */
     settle(seconds = 0) {
       cancelAnimationFrame(raf)

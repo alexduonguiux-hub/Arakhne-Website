@@ -29,7 +29,7 @@ export function createIntro({ renderer, words, onEnd }) {
       if (!on) return
       const strokes = titleStrokes(words, box, max(1.7, box.width / 700))
       if (!strokes.length) return finish()
-      script = createScript(strokes, { begin: 0.95, span: 1.75, mess: 0.18 })
+      script = createScript(strokes, { begin: 1.15, span: 1.75, mess: 0.18 })
       renderer.setScript('title', script)
     },
     step(dt) {
@@ -44,8 +44,8 @@ export function createIntro({ renderer, words, onEnd }) {
       body.phase -= fall / (CYCLE * body.size)
       aim += ((middle == null ? 0 : (middle / L.titleW - 0.5) * 0.34) - aim) * 0.07
       body.lean = (body.lean || 0) + 0.62 * (1 - e) * cos(now * 4.4) + aim
-      body.weave = ramp(now, 0.72, 0.98) * (1 - ramp(now, script.end - 0.3, script.end + 0.35))
-      body.spin = clamp((now - 0.8) / (script.end - 0.7))
+      body.weave = ramp(now, 0.85, 1.15) * (1 - ramp(now, script.end - 0.3, script.end + 0.35))
+      body.spin = clamp((now - 1) / (script.end - 0.9))
       body.busy = ramp(now, 0, 0.25) * (1 - ramp(now, script.end - 0.1, script.end + 0.9))
       return { ...picture, body, yaw: picture.yaw + 1.7 * (1 - e) }
     },

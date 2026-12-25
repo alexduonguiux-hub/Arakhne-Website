@@ -17,7 +17,6 @@ const SHEETS = [
   { a: [[0, FOOT - 0.03], [0, 1.12]], b: [[0.03, FOOT], [0.3, FOOT]], pull: [0, FOOT], bow: 0.36, dense: 0.45, seed: 37 },
   { a: [[0, 0.5], [0, 0.72]], b: [[1, 0.62], [1, 0.8]], pull: [0.52, 1.5], bow: 0.1, dense: 0.34, seed: 41 }, // slung right across
 ]
-const GUYS = [[0.1, 0, -0.08, -0.1], [0, 0.24, -0.12, 0.13], [1, 0.32, 1.12, 0.22], [0.9, 0, 0.99, -0.12], [1, 1.16, 1.12, 1.3], [0.7, FOOT, 0.83, FOOT + 0.12], [0, 1.28, -0.11, 1.42]]
 const S = 6, T = 9, STEPS = 13
 
 export function createCobweb({ width, left, top }) {
@@ -87,16 +86,6 @@ export function createCobweb({ width, left, top }) {
       motes.push([points - 1, 0.6 + random(), 0.5])
     }
   }
-  for (const [x, y, ex, ey] of GUYS) {
-    const first = nodes.length
-    for (let j = 0; j <= 6; j++) {
-      const u = j / 6; nodes.push(metres([mix(x, ex, u), mix(y, ey, u) + 0.1 * u * (1 - u)])); pinned.push(j === 0 || j === 6)
-      if (j) edges.push([first + j - 1, first + j])
-    }
-    style(0.5, 0.6, 7)
-    for (let j = 0; j <= 6; j++) { rest.push(...nodes[first + j]); const k = min(first + 5, first + j); carry.push(k, k); share.push(0, first + j - k); points++ }
-  }
-
   const spring = edges.map(([a, b]) => 9000 * min(1, max(0.25, 0.012 / (hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1]) || 1))))
   const net = createNet({ nodes, edges, pinned, spring })
   const motion = net.createMotion(), at = new Float32Array(points * 2)

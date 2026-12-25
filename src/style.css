@@ -153,15 +153,15 @@ section { position: relative; z-index: 3; }
 .under { z-index: 1; }            /* sections she hangs in front of */
 .pin { position: sticky; top: 0; height: 100svh; overflow: clip; }
 
-/* Opening: a thread comes down as the model loads, then she comes down the thread. */
-.loader { display: none; position: fixed; z-index: 3; left: 50%; top: 0; width: 1px; height: calc(var(--load, 0) * 34svh); background: var(--ink); pointer-events: none; }
-.loader span { position: absolute; top: calc(100% + 14px); left: 0; translate: -50% 0; }
+/* Opening: a count while the model loads, then she comes down, her thread running out behind her. */
+.loader { display: none; position: fixed; z-index: 3; left: 50%; bottom: 32px; translate: -50% 0; pointer-events: none; transition: opacity .3s; }
 .loading .loader { display: block; }
-.loading[data-stage] .loader { height: 0; transition: height .5s; }
-.loading[data-stage] .loader span { opacity: 0; }
+.loading[data-stage] .loader { opacity: 0; }
 .nav { transition: opacity .7s; }
 .loading .nav { opacity: 0; }
 .hero__title span { transition: opacity .5s; }
+.loading .hero__title { visibility: hidden; }
+.loading .hero__title span { visibility: visible; }
 .loading .hero__title span:not(.spun) { opacity: 0; }
 
 /* Silk under the hand */
@@ -214,7 +214,7 @@ html { touch-action: pan-y pinch-zoom; }
 }
 .poster__stage { position: absolute; inset: 0; width: 100%; height: 100%; }
 .poster__letters { position: absolute; inset: 0; overflow: clip; }
-.poster__cover { position: absolute; left: -16%; top: -16cqw; width: 132%; height: calc(100% + 32cqw); pointer-events: none; mix-blend-mode: difference; }
+.poster__cover { position: absolute; left: -34%; top: -50cqw; width: 168%; height: calc(100% + 100cqw); pointer-events: none; mix-blend-mode: difference; }
 .poster__poke { position: absolute; left: 53%; top: 55.5%; width: 46%; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; }
 .poster__letters span {
   position: absolute;
@@ -274,15 +274,18 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 
 /* 10 */
 .glyphs { --style: normal; --weight: 400; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 0 var(--pad) 40svh; }
-.glyphs__view { position: sticky; top: 0; align-self: start; height: 100svh; display: flex; flex-direction: column; padding: 96px 0 max(20px, 40 * var(--u)); }
+.glyphs__view { container-type: inline-size; position: sticky; top: 0; align-self: start; height: 100svh; display: flex; flex-direction: column; padding: 96px 0 max(20px, 40 * var(--u)); }
 .glyphs__tabs { display: flex; flex-wrap: wrap; gap: 8px; text-box: normal; }
 .glyphs__tabs i { flex: 1; }
+@container (width < 460px) { .glyphs__tabs i { display: none; } } /* about to wrap: one even group */
 .glyphs__tabs button { height: 28px; padding: 0 9px; border: 1px solid; letter-spacing: inherit; text-transform: inherit; }
 .glyphs__tabs button[aria-pressed='true'], .glyphs__grid button[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .glyphs__large { position: relative; flex: 1; min-height: 0; margin: 20px 0; container-type: size; overflow: clip; }
-.glyphs__large > span { position: absolute; left: 50%; bottom: 23cqh; font: var(--style) var(--weight) calc(min(74cqh, 105cqw) * var(--fit, 1))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; white-space: nowrap; translate: -50% 0; margin-bottom: -.115em; }
+.glyphs__large > span { position: absolute; left: var(--middle, 50%); bottom: 23cqh; font: var(--style) var(--weight) calc(min(74cqh, 105cqw) * var(--fit, 1))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; white-space: nowrap; translate: -50% 0; margin-bottom: -.115em; }
 .glyphs__line { position: absolute; inset: auto 0 calc(23cqh + var(--at) * min(74cqh, 105cqw) * var(--fit, 1)); display: flex; justify-content: space-between; border-bottom: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding-bottom: 6px; font-size: 12px; text-box: normal; }
-@container (height < 330px) { .glyphs__line:nth-of-type(1) { display: none; } }
+/* Ascender and cap height nearly touch, so one label stands on its line and the other hangs from it. */
+.glyphs__large:not(.is-tight) .glyphs__line:nth-of-type(2) { border-bottom: 0; border-top: 1px solid color-mix(in srgb, currentColor 34%, transparent); padding: 6px 0 0; translate: 0 100%; }
+.is-tight .glyphs__line:nth-of-type(1) { visibility: hidden; }
 .glyphs__name { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; text-box: normal; white-space: normal; }
 .glyphs__name p { display: grid; gap: 9px; line-height: 1.15; }
 .glyphs__name b { font-weight: 400; }
@@ -336,6 +339,14 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 @starting-style { .menu[open] { opacity: 0; } }
 .menu nav { display: flex; flex-direction: column; align-items: flex-start; font-size: min(var(--display), 11.8svh); }
 .menu nav a { padding: .06em 0 .04em; transition: opacity .2s; }
+/* With the stage running, the canvas moves in here and the links are written in silk (src/stage/menu.js). */
+.menu.spinning { background: none; opacity: 1; transition: none; overflow: hidden; }
+.menu.spinning::backdrop { background: none; }
+.menu.spinning::before { content: ''; position: fixed; inset: 0; background: var(--night); opacity: var(--dark); }
+.menu.spinning > button { z-index: 3; opacity: calc(var(--dark) * var(--seen)); }
+.menu.spinning nav { position: relative; opacity: var(--seen); }
+.menu.spinning nav a { transition: opacity .4s; }
+.menu.spinning nav a:not(.spun) { opacity: 0; }
 @media (hover: hover) {
   .menu nav:hover a { opacity: .35; }
   .menu nav a:hover { opacity: 1; font-style: italic; }
@@ -351,6 +362,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .specimens__set { gap: 40px; }
   .glyphs { grid-template-columns: 1fr; gap: 0; }
   .glyphs__view { z-index: 1; height: 56svh; padding: 74px 0 16px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: var(--bg); border-bottom: 1px solid; }
+  @container (width >= 345px) { .glyphs__tabs i { display: block; } }
   .glyphs__tabs { gap: 6px; }
   .glyphs__tabs button { padding: 0 6px; font-size: 12px; }
   .glyphs__large { margin: 12px 0; }

@@ -72,7 +72,7 @@ names = {ch: unicodedata.name(ch, '') for _, chars in groups_out for ch in chars
 (root / 'src/data/glyphs.json').write_text(json.dumps({'metrics': metrics, 'names': names, 'groups': groups_out}, ensure_ascii=False))
 print([(k, len(v)) for k, v in groups_out], metrics)
 
-# Outlines of the hero title (word by word) and of the price lines, for the silk
+# Outlines of the hero title (word by word), the menu and the price lines, for the silk
 # the spider spins them from. The text is read from index.html.
 import re, html
 import pathops
@@ -111,10 +111,12 @@ def outline(source, weight, text, features):
     return words
 
 title = plain(re.search(r'hero__title">(.*?)</h1>', page, re.S).group(1))
+menu = [plain(t) for t in re.findall(r'<a href="#\w+">([^<]*)</a>', re.search(r'id="menu".*?</dialog>', page, re.S).group(0))]
 prices = re.findall(r'<p class="display( italic)?">([^<]*)</p><a class="btn"', page)
 data = {
     'title': {'words': title.split(), 'outlines': outline(upright, 400, title, {})},
+    'menu': [{'text': t, 'outlines': outline(upright, 400, t, {})[0]} for t in menu],
     'prices': [{'text': plain(t), 'outlines': outline(italic if slanted else upright, 400, plain(t), {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0})[0]} for slanted, t in prices],
 }
 (root / 'src/data/outlines.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
-print(len(data['title']['words']), 'title words,', [p['text'] for p in data['prices']])
+print(len(data['title']['words']), 'title words,', [p['text'] for p in data['menu'] + data['prices']])

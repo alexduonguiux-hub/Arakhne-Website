@@ -46,6 +46,7 @@ export function layout({ W, H, u, portrait, heroTop, threadTop }) {
     mythBody: hang(portrait ? 0.32 * H : 0.3305 * H, 2018 * hung),
     threadBody: hang(threadTop + 58 * k, 2018 * hung),
     priceBody: hang(priceY, 2018 * hung),
+    menuBody: { ...hang(portrait ? 0.3 * H : 0.4 * H, portrait ? 1650 : 1900), x: W * (portrait ? 0.76 : 0.74) }, // when the menu finds her away
     // The lower right corner of the screen, from the hub of the dark web.
     corner: { x: W / 2 / specimenWeb.size, y: -(0.445 * H) / specimenWeb.size },
   }

@@ -7,7 +7,8 @@ import { clamp, lerp, ramp } from './stage/math.js'
 const $ = s => document.querySelector(s)
 const root = document.documentElement
 
-setupMenu($('#menu'), $('.nav .nav__menu'))
+let stage = null
+setupMenu($('#menu'), $('.nav .nav__menu'), () => stage)
 setupTester($('.tester'))
 setupGlyphs($('.glyphs'))
 
@@ -72,12 +73,12 @@ function onFrame({ scroll, tone, title: lift, prices }) {
 }
 
 const counter = $('.loader span')
-const onLoad = share => { root.style.setProperty('--load', share.toFixed(3)); counter.textContent = Math.round(share * 100) }
+const onLoad = share => { counter.textContent = Math.round(share * 100) }
 const show = () => root.classList.remove('loading')
 
 document.fonts.ready.then(async () => {
   try {
-    const stage = await createStage({
+    stage = await createStage({
       canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show,
       poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,

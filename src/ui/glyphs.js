@@ -8,6 +8,7 @@ const code = glyph => [...glyph].map(c => `U+${c.codePointAt(0).toString(16).toU
 export function setupGlyphs(section) {
   const $ = s => section.querySelector(s), sheet = $('.glyphs__sheet'), stage = $('.glyphs__large'), large = $('.glyphs__large span')
   const [name, points, copy] = [$('.glyphs__name b'), $('.glyphs__name span'), $('.glyphs__name button')]
+  const pen = document.createElement('canvas').getContext('2d')
   let chosen = null
 
   // The em box is 1; every line sits at its height above the baseline.
@@ -43,11 +44,18 @@ export function setupGlyphs(section) {
     points.textContent = code(button.textContent)
     fit()
   }
-  // Wide glyphs and pairs step down until they fit between the labels.
+  // Wide glyphs and pairs step down, and the lines with them, until they stand clear of the labels.
   function fit() {
-    large.style.setProperty('--fit', 1)
-    const room = stage.clientWidth * 0.8, wide = large.offsetWidth
-    stage.style.setProperty('--fit', Math.min(1, room / (wide || 1)))
+    stage.style.setProperty('--fit', 1)
+    const [left, right] = [0, 1].map(side => Math.max(...[...stage.querySelectorAll('.glyphs__line')].map(l => l.children[side].offsetWidth)) + 14)
+    const { fontSize, fontStyle, fontWeight, fontFamily } = getComputedStyle(large), em = parseFloat(fontSize), room = stage.clientWidth - left - right
+    // Fit and centre what is inked, not the advance width: italics lean out of theirs.
+    pen.font = `${fontStyle} ${fontWeight} 1000px ${fontFamily}`
+    const { width, actualBoundingBoxLeft: from, actualBoundingBoxRight: to } = pen.measureText(large.textContent)
+    const size = Math.min(1, room / (((from + to) / 1000) * em || 1))
+    stage.style.setProperty('--fit', size)
+    stage.style.setProperty('--middle', `${left + room / 2 + ((width - to + from) / 2000) * em * size}px`)
+    stage.classList.toggle('is-tight', em * size < 250) // no room for the ascender next to the cap height
   }
 
   const pick = e => show(e.target.closest('.glyphs__grid button'))

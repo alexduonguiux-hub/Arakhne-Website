@@ -2,7 +2,7 @@ import outlines from '../data/outlines.json'
 import glyphs from '../data/glyphs.json'
 import { hypot } from './math.js'
 
-// The outlines of the hero title and the price lines (built by scripts/fonts.py),
+// The outlines of the hero title, the menu and the price lines (built by scripts/fonts.py),
 // placed exactly over the text the browser has set.
 const { unitsPerEm, lineTop } = glyphs.metrics
 
@@ -52,8 +52,9 @@ const strokes = (elements, glyphs, box, gap) => elements.flatMap((element, word)
 
 export const titleStrokes = (words, box, gap) => (words.length === outlines.title.words.length ? strokes(words, outlines.title.outlines, box, gap) : [])
 
-/** The price lines, if the page still says what the outlines were made from. */
-export function priceStrokes(lines, box, gap) {
-  const same = lines.length === outlines.prices.length && lines.every((l, i) => l.textContent.toUpperCase() === outlines.prices[i].text)
-  return same ? strokes(lines, outlines.prices.map(p => p.outlines), box, gap) : []
+/** Lines of text, if the page still says what the outlines were made from. */
+const lineStrokes = known => (lines, box, gap) => {
+  const same = lines.length === known.length && lines.every((l, i) => l.textContent.toUpperCase() === known[i].text)
+  return same ? strokes(lines, known.map(p => p.outlines), box, gap) : []
 }
+export const priceStrokes = lineStrokes(outlines.prices), menuStrokes = lineStrokes(outlines.menu)

@@ -89,7 +89,6 @@ const count = (L, q) => ({ ...L.countWeb, size: L.countWeb.size * (1 + 0.1 * q),
 const myth = (L, q) => hang({ ...L.mythBody, y: L.mythBody.y + 0.07 * L.H * q, size: L.mythBody.size * (1 + 0.06 * q) }, { phase: 0.18 * q })
 const dark = (L, q) => ({ ...L.nightWeb, size: L.nightWeb.size * (1 + 0.09 * q), y: L.nightWeb.y - 0.03 * L.H * q, spin: 1 })
 const pale = (L, q) => ({ ...L.specimenWeb, size: L.specimenWeb.size * (1 + 0.07 * q), y: L.specimenWeb.y - 0.05 * L.H * q, spin: 1 })
-const offer = (L, q) => hang({ ...L.threadBody, y: L.threadBody.y + 0.06 * L.H * q }, { phase: 0.14 * q })
 
 function rest(L, i, q) {
   switch (i) {
@@ -99,7 +98,7 @@ function rest(L, i, q) {
     case 3: return { body: myth(L, q), yaw: 0.5 * sin(PI * q) }
     case 4: { const web = dark(L, q); return { web, body: night(L, web, 0), opacity: 0.5, yaw: 0.22 * sin(PI * 2 * q), pitch: 0.1 * q } }
     case 5: { const web = pale(L, q); return { web, body: night(L, web, 1), yaw: 0.14 * q } }
-    case 7: return { body: offer(L, q), yaw: 0.2 * sin(PI * q) }
+    case 7: return { body: hang(L.threadBody) }
     case 8: return priced(L, 1, q)
     default: return {}
   }
@@ -138,10 +137,10 @@ const arrive = (body, L, t) => {
 // them. The scroll starts it; from there it runs on its own clock, in seconds.
 function priced(L, t, q = 0, rate = 1) {
   const { begin, end } = L.bill, now = L.follow('bill', t > 0.3 ? end + 1.5 : 0, rate)
-  const a = offer(L, 1), brace = 0.47 * L.H, leave = glide(clamp((now - end) / 1.4))
+  const a = hang(L.threadBody), brace = 0.47 * L.H, leave = glide(clamp((now - end) / 1.4))
   const y = lerp(lerp(a.y, brace, glide(clamp(t / 0.8))), L.priceBody.y + 0.02 * L.H * q, leave)
   // The Descend clip ends on whole cycles, so she comes to rest in the pose of the design.
-  const phase = 0.14 + 1.86 * ((y - a.y) / (L.priceBody.y - a.y))
+  const phase = 2 * ((y - a.y) / (L.priceBody.y - a.y))
   return {
     prices: now,
     body: hang({ ...a, y }, {

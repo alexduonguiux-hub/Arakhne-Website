@@ -90,8 +90,8 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
   const net = createNet({ nodes, edges, pinned, spring })
   const motion = net.createMotion(), at = new Float32Array(points * 2)
 
-  /** Draws the sheets. `size` is px per metre, x and y the hub on this canvas; `shape` is what the silk is pale on, `fade` thins it there. */
-  function draw(ctx, { x, y, size, unit, haze = 0, dust = 1, fade, paper, ink, shape }) {
+  /** Draws the sheets. `size` is px per metre, x and y the hub on this canvas; `shape` is what the silk is pale on. */
+  function draw(ctx, { x, y, size, unit, haze = 0, dust = 1, paper, ink, shape }) {
     const d = motion.shown
     for (let i = 0; i < points; i++) {
       const a = carry[i * 2] * 2, b = carry[i * 2 + 1] * 2, g = share[i * 2], h = share[i * 2 + 1]
@@ -110,7 +110,7 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
       for (const [key, runs] of styles) {
         const [alpha, wide] = key.split('|').map(Number)
         if (!inside && wide > 5 && !haze) continue
-        ctx.globalAlpha = min(1, alpha * (inside ? 1.35 * fade : 0.9)); ctx.lineWidth = wide * (wide > 5 && haze ? haze : unit)
+        ctx.globalAlpha = min(1, alpha * (inside ? 1.35 : 0.9)); ctx.lineWidth = wide * (wide > 5 && haze ? haze : unit)
         ctx.beginPath()
         for (let r = 0; r < runs.length; r += 2) {
           // Haze has to build up pass by pass, so each of its strokes is separate.
@@ -123,7 +123,7 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
         }
         ctx.stroke()
       }
-      for (const [i, radius, alpha] of motes) { ctx.globalAlpha = inside ? alpha * fade : alpha; ctx.beginPath(); ctx.arc(at[i * 2], at[i * 2 + 1], radius * unit * dust, 0, 2 * PI); ctx.fill() }
+      for (const [i, radius, alpha] of motes) { ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(at[i * 2], at[i * 2 + 1], radius * unit * dust, 0, 2 * PI); ctx.fill() }
       ctx.restore()
     }
   }

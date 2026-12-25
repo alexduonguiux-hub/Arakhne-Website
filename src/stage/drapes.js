@@ -111,7 +111,7 @@ export function createDrapes() {
         const ctx = d.canvas.getContext('2d'), size = d.em * dpr
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, d.canvas.width, d.canvas.height)
-        d.cobweb.draw(ctx, { x: d.x * dpr, y: d.y * dpr, size: size / METRES, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, haze: size / 420, dust: 0.66, fade: 1, paper, ink, shape: d.shape })
+        d.cobweb.draw(ctx, { x: d.x * dpr, y: d.y * dpr, size: size / METRES, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, haze: size / 420, dust: 0.66, paper, ink, shape: d.shape })
       }
     },
   }

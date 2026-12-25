@@ -28,7 +28,7 @@ npm run build
 | `src/stage/walk.js` | Her gait: feet on the strands, legs lifting in turn, always at the speed she covers ground |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
-| `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js`, `thrash.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, the torn veils that blow about as the page scrolls, and the struggle when she is poked |
+| `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
 | `src/stage/drapes.js` | The same cobwebs, scattered over some letters of the headlines; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Plays and blends the model's own clips (Descend, Weave, Hold…, Flare) |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |

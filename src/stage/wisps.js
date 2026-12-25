@@ -92,17 +92,17 @@ export function createWisps() {
 
   return {
     /** `wind` is the air passing the poster, in widths a second; `jolt` shakes it. True while they are properly in the air. */
-    step(dt, wind, jolt = 0) {
+    step(dt, wind) {
       dt = min(dt, 0.034)
       blow += (clamp(wind, -4.5, 4.5) - blow) * (1 - exp(-dt * 14))
       // The air stays troubled for a while after the poster has stopped.
-      stir = max(Math.abs(blow), jolt, stir * exp(-dt * 1.2))
+      stir = max(Math.abs(blow), stir * exp(-dt * 1.2))
       phase += dt * (1.5 + 4.6 * min(stir, 2.6)); slow += dt
       advance(dt / 2); advance(dt / 2)
       return stir > 0.12
     },
-    /** x, y is the poster's corner on the canvas and `size` its width; `fade` thins what lies on it. */
-    draw(ctx, { unit, fade, paper, ink, card }) {
+    /** x, y is the poster's corner on the canvas and `size` its width. */
+    draw(ctx, { unit, paper, ink, card }) {
       const { x, y, w: size } = card
       const place = (run, i, k) => {
         const a = run[i] * 2 + k, b = run[i + 1] * 2 + k, g = run[i + 2], h = run[i + 3]
@@ -127,7 +127,7 @@ export function createWisps() {
         ctx.rect(card.x, card.y, card.w, card.h)
         ctx.clip('evenodd')
         ctx.fillStyle = ctx.strokeStyle = inside ? paper : ink
-        const strength = inside ? 0.9 * fade : 1
+        const strength = inside ? 0.9 : 1
         for (const [alpha, wide, path] of paths) { ctx.globalAlpha = alpha * strength; ctx.lineWidth = wide * unit; ctx.stroke(path) }
         for (const [px, py, radius, alpha] of specks) { ctx.globalAlpha = alpha * strength; ctx.beginPath(); ctx.arc(px, py, radius, 0, 2 * PI); ctx.fill() }
         ctx.restore()

@@ -83,7 +83,7 @@ document.fonts.ready.then(async () => {
   try {
     stage = await createStage({
       canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show,
-      poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover'), button: $('.poster__poke') },
+      poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
       opening: root.classList.contains('loading'),
     })
@@ -91,8 +91,6 @@ document.fonts.ready.then(async () => {
     const refresh = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(stage.resize) }
     addEventListener('resize', refresh)
     new ResizeObserver(refresh).observe($('main'))
-    // Pointers poke her through the canvas; this is for the keyboard.
-    $('.poster__poke').addEventListener('click', e => { if (!e.detail) stage.poke() })
     if (import.meta.env.DEV) window.arakhneStage = stage // for screenshots
     root.dataset.stage = 'ready'
   } catch (error) {

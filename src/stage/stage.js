@@ -9,7 +9,7 @@ import { createPoster } from './poster.js'
 import { createDrapes } from './drapes.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
-import { fidget, thrash } from './thrash.js'
+import { fidget } from './fidget.js'
 import { frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, exp, floor, hypot, lerp, max, min, qaxis, qmul, qrot, ramp, sin } from './math.js'
 
@@ -194,7 +194,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       if (main) steer(body, dt)
       const pose = poseFor(body, dt, web, hold)
       if (main) model.flare(pose, flare, 1 - body.planted)
-      if (body.thrash) thrash(pose, body.thrash, header.joints)
       if (body.busy) fidget(pose, clock, body.busy)
       let { x, y } = body, z = 0
       const loose = body.thread * (1 - body.weave * (web ? 1 : 0))
@@ -334,6 +333,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   function pick(x, y, reach, take) {
     const found = poster.pick(x, y, reach, take) ?? drapes.pick(x, y, reach, take)
     if (found) return found
+    if (poster.covers(x, y)) return null
     if (shown) {
       const near = hypot(x - shown.x, y - shown.y) < 0.085 * shown.size, startle = () => { if (!flare) flare = 0.0001 }
       const { tip } = shown, length = tip.y + 24, t = (y + 24) / length
@@ -355,7 +355,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   const cursor = name => { if (document.documentElement.dataset.hand !== name) document.documentElement.dataset.hand = name }
   const point = (x, y) => { if (!held) cursor(pick(x, y, 12, false) ? 'open' : '') }
-  const free = e => !still.matches && !(e.target instanceof Element && e.target.closest(NONE) && !e.target.closest('.poster__poke'))
+  const free = e => !still.matches && !(e.target instanceof Element && e.target.closest(NONE))
 
   addEventListener('pointerdown', e => {
     if (e.button || held || !free(e) || intro?.on) return
@@ -407,7 +407,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   raf = requestAnimationFrame(tick)
   return {
     resize,
-    poke: poster.poke,
     openMenu(dialog) {
       menu.open(dialog, shown, view)
       step(0) // the canvas has just moved in the page

@@ -1,14 +1,15 @@
 import { clamp, exp, floor, hypot, max, min, sin, PI } from './math.js'
 
-// Torn cobweb caught on the edges of the specimen poster. Each tatter is a little veil: a few
-// ribs of light, inextensible links, held together by slack threads, hanging in moving air.
-// When the page scrolls the poster is dragged through that air, so the veils stream out
-// behind it, flutter, and float back down. Lengths are in poster widths, y downwards.
+// Torn cobweb caught on the edges of the specimen poster, and on the cobwebs over the headlines.
+// Each tatter is a little veil: a few ribs of light, inextensible links, held together by slack
+// threads, hanging in moving air. When the page scrolls it is dragged through that air, so the
+// veils stream out behind it, flutter, and float back down. Lengths are in poster widths, y downwards.
 const FOOT = 682.05 / 464, ROWS = 10
 const GRAVITY = 1.5, DRAG = 6.5 // so light that they fall at about a quarter of a width a second
 
-// Where each hangs: from one point of the edge to another, how many ribs, how long, and how far it stands off sideways.
-const TATTERS = [
+// Where each hangs: from one point of the edge to another, how many ribs, how long, and how far
+// it stands off sideways. Instead of `a` and `b`, `tie(u)` can give a place that moves.
+const POSTER = [
   { a: [0.03, FOOT], b: [0.36, FOOT], ribs: 7, long: 0.36, off: -0.04 },
   { a: [0.55, FOOT], b: [0.98, FOOT], ribs: 9, long: 0.44, off: 0.05 },
   { a: [0, 0.92], b: [0, 1.4], ribs: 7, long: 0.34, off: -0.5 },
@@ -24,12 +25,20 @@ const TATTERS = [
 const dice = seed => () => (seed = (seed * 48271) % 2147483647) / 2147483647
 const mix = (a, b, t) => a + (b - a) * t
 
-export function createWisps() {
-  const at = [], links = [], held = [], push = [], beat = [], threads = new Map(), motes = []
-  TATTERS.forEach(({ a, b, ribs, long, off }, n) => {
-    const random = dice(97 + n * 61), first = at.length / 2, span = hypot(b[0] - a[0], b[1] - a[1]) / max(1, ribs - 1), lean = random() * 6.3
+const LAY = 0.4 // share of the spinning that one thread takes
+
+export function createWisps(tatters = POSTER, seed = 97) {
+  const at = [], links = [], held = [], push = [], beat = [], threads = new Map(), motes = [], ties = []
+  let laid = 0
+  tatters.forEach(({ a, b, tie, ribs, long, off }, n) => {
+    const random = dice(seed + n * 61), first = at.length / 2, lean = random() * 6.3
+    const tops = Array.from({ length: ribs }, (_, r) => {
+      const u = ribs > 1 ? r / (ribs - 1) : 0, place = tie?.(u)
+      if (place) ties.push([first + r * (ROWS + 1), place])
+      return place ? place() : [mix(a[0], b[0], u), mix(a[1], b[1], u)]
+    })
     for (let r = 0; r < ribs; r++) {
-      const u = ribs > 1 ? r / (ribs - 1) : 0, x = mix(a[0], b[0], u), y = mix(a[1], b[1], u)
+      const u = ribs > 1 ? r / (ribs - 1) : 0, [x, y] = tops[r], span = r ? hypot(x - tops[r - 1][0], y - tops[r - 1][1]) : 0
       const reach = long * (ribs > 1 ? (0.55 + 0.45 * random()) * (0.75 + 0.25 * sin(PI * u)) : 1) / ROWS
       for (let j = 0; j <= ROWS; j++) {
         const me = at.length / 2
@@ -50,6 +59,8 @@ export function createWisps() {
       }
       if (!threads.has(key)) threads.set(key, [])
       threads.get(key).push(run)
+      const v = sin(++laid * 12.9898) * 43758.5453
+      run.from = (v - floor(v)) * (1 - LAY)
       return run
     }
     const last = ribs - 1, shade = k => Math.round(k * 10) / 10
@@ -66,6 +77,7 @@ export function createWisps() {
   let blow = 0, stir = 0, phase = 0, slow = 0
 
   function advance(h) {
+    for (const [i, place] of ties) { const [x, y] = place(); now[i * 2] = was[i * 2] = x; now[i * 2 + 1] = was[i * 2 + 1] = y }
     const gust = 0.06 + 0.52 * stir, keep = 1 - DRAG * h
     for (let i = 0; i < n; i++) {
       if (held[i]) continue
@@ -101,37 +113,35 @@ export function createWisps() {
       advance(dt / 2); advance(dt / 2)
       return stir > 0.12
     },
-    /** x, y is the poster's corner on the canvas and `size` its width. */
-    draw(ctx, { unit, paper, ink, card }) {
-      const { x, y, w: size } = card
+    /** `size` is px per poster width and x, y the origin on the canvas; the rest is as for the cobwebs. */
+    draw(ctx, { x, y, size, unit, paper, ink, shape, spun = 1, dust = 1 }) {
       const place = (run, i, k) => {
         const a = run[i] * 2 + k, b = run[i + 1] * 2 + k, g = run[i + 2], h = run[i + 3]
         return (k ? y : x) + (mix(mix(now[a], now[a + 2], h), mix(now[b], now[b + 2], h), g) + run[i + 4 + k]) * size
       }
-      ctx.lineCap = ctx.lineJoin = 'round'
-      const paths = [...threads].map(([key, runs]) => {
-        const path = new Path2D()
-        for (const run of runs) {
-          let px = place(run, 0, 0), py = place(run, 0, 1)
-          path.moveTo(px, py)
-          for (let i = 6; i < run.length; i += 6) { const qx = place(run, i, 0), qy = place(run, i, 1); path.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2); px = qx; py = qy }
-          path.lineTo(px, py)
-        }
-        return [...key.split('|').map(Number), path]
-      })
-      const specks = motes.map(([run, radius, alpha]) => [place(run, 0, 0), place(run, 0, 1), radius * unit, alpha])
-      for (const inside of [true, false]) {
-        ctx.save()
+      ctx.save()
+      ctx.fillStyle = ctx.strokeStyle = ink
+      for (const [key, runs] of threads) {
+        const [alpha, wide] = key.split('|').map(Number)
+        ctx.globalAlpha = alpha; ctx.lineWidth = wide * unit
+        // Hairs need no round ends, and are far quicker to draw without.
+        ctx.lineCap = wide > 5 ? 'round' : 'butt'; ctx.lineJoin = wide > 5 ? 'round' : 'bevel'
         ctx.beginPath()
-        if (!inside) ctx.rect(0, 0, ctx.canvas.width, ctx.canvas.height)
-        ctx.rect(card.x, card.y, card.w, card.h)
-        ctx.clip('evenodd')
-        ctx.fillStyle = ctx.strokeStyle = inside ? paper : ink
-        const strength = inside ? 0.9 : 1
-        for (const [alpha, wide, path] of paths) { ctx.globalAlpha = alpha * strength; ctx.lineWidth = wide * unit; ctx.stroke(path) }
-        for (const [px, py, radius, alpha] of specks) { ctx.globalAlpha = alpha * strength; ctx.beginPath(); ctx.arc(px, py, radius, 0, 2 * PI); ctx.fill() }
-        ctx.restore()
+        for (const run of runs) {
+          const last = spun < 1 ? floor(clamp((spun - run.from) / LAY) * (run.length / 6 - 1)) * 6 : run.length - 6
+          if (last <= 0) continue
+          let px = place(run, 0, 0), py = place(run, 0, 1)
+          ctx.moveTo(px, py)
+          for (let i = 6; i <= last; i += 6) { const qx = place(run, i, 0), qy = place(run, i, 1); ctx.quadraticCurveTo(px, py, (px + qx) / 2, (py + qy) / 2); px = qx; py = qy }
+          ctx.lineTo(px, py)
+        }
+        ctx.stroke()
       }
+      if (spun >= 1) for (const [run, radius, alpha] of motes) { ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(place(run, 0, 0), place(run, 0, 1), radius * unit * dust, 0, 2 * PI); ctx.fill() }
+      // Where it crosses a letter, or the poster, all silk is pale.
+      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-atop'; ctx.fillStyle = paper
+      ctx.fill(shape)
+      ctx.restore()
     },
   }
 }

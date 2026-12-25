@@ -72,64 +72,16 @@ names = {ch: unicodedata.name(ch, '') for _, chars in groups_out for ch in chars
 (root / 'src/data/glyphs.json').write_text(json.dumps({'metrics': metrics, 'names': names, 'groups': groups_out}, ensure_ascii=False))
 print([(k, len(v)) for k, v in groups_out], metrics)
 
-# Outlines of the hero title (word by word), the menu and the price lines, for the silk
-# the spider spins them from, and of the letters that carry a cobweb. The text is read
-# from index.html and src/data/cobwebs.json.
-import re, html
-import pathops
-from fontTools.pens.recordingPen import DecomposingRecordingPen
-page = (root / 'index.html').read_text()
-plain = lambda markup: html.unescape(re.sub(r'<[^>]+>', ' ', markup)).upper()
-
-def outline(source, weight, text, features):
-    """One list of glyphs per word; a glyph is a list of contours, a contour a list of lines and quadratics."""
-    m = instantiateVariableFont(TTFont(source), {'wght': weight})
-    m.flavor = None; raw = BytesIO(); m.save(raw)
-    font, glyphs, order = hb.Font(hb.Face(raw.getvalue())), m.getGlyphSet(), m.getGlyphOrder()
-    buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); hb.shape(font, buf, {'rclt': 0, **features})
-    words, x = [], None
-    for info, at in zip(buf.glyph_infos, buf.glyph_positions):
-        if text[info.cluster].isspace(): x = None; continue
-        if x is None: words.append([]); x = 0
-        path = pathops.Path(); glyphs[order[info.codepoint]].draw(path.getPen(glyphSet=glyphs)); path.simplify(fix_winding=True)
-        pen = DecomposingRecordingPen(glyphs); path.draw(pen)
-        place = lambda points: [round(v) for px, py in points for v in (px + x + at.x_offset, py + at.y_offset)]
-        contours = []
-        for op, points in pen.value:
-            if op == 'closePath': continue
-            if op == 'moveTo': contours.append([place(points)]); continue
-            if points[-1] is None:  # only off-curve points: start half-way between two
-                (ax, ay), (bx, by) = points[-2], points[0]
-                points = (*points[:-1], ((ax + bx) / 2, (ay + by) / 2))
-                contours.append([place(points[-1:])])
-            # Split at implied on-curve points, so each entry is a line (2 numbers) or one quadratic (4).
-            while op == 'qCurveTo' and len(points) > 2:
-                (ax, ay), (bx, by) = points[0], points[1]
-                contours[-1].append(place([points[0], ((ax + bx) / 2, (ay + by) / 2)])); points = points[1:]
-            contours[-1].append(place(points))
-        words[-1].append(contours)
-        x += at.x_advance
-    return words
-
-title = plain(re.search(r'hero__title">(.*?)</h1>', page, re.S).group(1))
-menu = [plain(t) for t in re.findall(r'<a href="#\w+">([^<]*)</a>', re.search(r'id="menu".*?</dialog>', page, re.S).group(0))]
-prices = re.findall(r'<p class="display( italic)?">([^<]*)</p><a class="btn"', page)
-spots = json.loads((root / 'src/data/cobwebs.json').read_text())
-data = {
-    'unitsPerEm': metrics['unitsPerEm'],
-    'cobwebs': [outline(italic if s.get('italic') else upright, 400, s['text'], {'zero': 1})[0] for s in spots],
-    'title': {'words': title.split(), 'outlines': outline(upright, 400, title, {})},
-    'menu': [{'text': t, 'outlines': outline(upright, 400, t, {})[0]} for t in menu],
-    'prices': [{'text': plain(t), 'outlines': outline(italic if slanted else upright, 400, plain(t), {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0})[0]} for slanted, t in prices],
-}
-(root / 'src/data/outlines.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
-print(len(data['title']['words']), 'title words,', [p['text'] for p in data['menu'] + data['prices']])
+# Outlines of the title, the menu, the prices and the headlines with cobwebs.
+import runpy
+runpy.run_path(str(root / 'scripts/outlines.py'))
 
 # Contours of everything on the glyph sheet, in the cubic curves they were drawn with, for
 # the outline shown on hover. One file per style, loaded when needed. An entry is
 # [ops, [regular, medium, bold]]; SemiBold lies half-way between the last two. The few glyphs
 # whose points differ from weight to weight have four [ops, points] instead.
 from fontTools.pens.qu2cuPen import Qu2CuPen
+from fontTools.pens.recordingPen import DecomposingRecordingPen
 def contours(source):
     """A function that gives the pen moves (M, L, C) and points of a text set in this font."""
     face = TTFont(BytesIO(source)); font, glyphs, order = hb.Font(hb.Face(source)), face.getGlyphSet(), face.getGlyphOrder()

@@ -58,10 +58,10 @@ export function createPoster({ card, stage, cover }, { canvas, paint }) {
       topAt = top
       const airy = !still && dt > 0 && wisps.step(dt, -moved / dt / w)
       const mx = SIDE * w * dpr, my = ENDS * w * dpr, redraw = shaking || stale
-      const look = { unit: max(0.62, c * 0.72) * dpr, paper: '#edebe6', ink: '#121212', card: { x: mx, y: my, w: w * dpr, h: h * dpr } }
+      const look = { unit: max(0.62, c * 0.72) * dpr, paper: '#edebe6', ink: '#121212' }, shape = new Path2D()
+      shape.rect(mx, my, w * dpr, h * dpr)
       if (redraw) {
-        const ctx = sheet.getContext('2d'), shape = new Path2D()
-        shape.rect(look.card.x, look.card.y, look.card.w, look.card.h)
+        const ctx = sheet.getContext('2d')
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, sheet.width, sheet.height)
         cobweb.draw(ctx, {
@@ -73,7 +73,7 @@ export function createPoster({ card, stage, cover }, { canvas, paint }) {
         const ctx = cover.getContext('2d')
         ctx.clearRect(0, 0, cover.width, cover.height)
         ctx.drawImage(sheet, 0, 0)
-        wisps.draw(ctx, look)
+        wisps.draw(ctx, { ...look, shape, x: mx, y: my, size: w * dpr })
       }
       // A device that cannot keep up gets her at half the rate.
       tick++

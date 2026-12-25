@@ -31,11 +31,11 @@ npm run build
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
-| `src/stage/drapes.js` | The same cobwebs, scattered over some letters of the headlines; `src/data/cobwebs.json` says where |
+| `src/stage/drapes.js` | The same cobwebs and loose silk, scattered over some letters of the headlines; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Reads the packed model, places its joints, and opens the web as she spins it |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
 | `src/ui/` | Menu, type tester, glyph viewer and its outline drawing |
-| `src/data/`, `public/glyphs/` | Glyph names, outlines and contours, written by `scripts/fonts.py` |
+| `src/data/`, `public/glyphs/` | Glyph names, outlines and contours, written by `scripts/fonts.py` and `scripts/outlines.py` |
 
 ## Storyboard
 
@@ -62,7 +62,13 @@ The source model is not in the repository. Put the export at `model/Vespera-Ink.
 npm run model
 ```
 
-After a new version of the fonts or a change to the hero title, the menu, the price lines or `cobwebs.json` (needs `pip install fonttools brotli uharfbuzz skia-pathops`):
+After a change to the headlines, the menu, the price lines or `cobwebs.json`:
+
+```bash
+python3 scripts/outlines.py
+```
+
+After a new version of the fonts (both need `pip install fonttools brotli uharfbuzz skia-pathops`):
 
 ```bash
 python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2 folder-of-static-otfs

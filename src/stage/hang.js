@@ -16,7 +16,7 @@ const wrap = u => u - Math.floor(u)
 // Legs off the ground go on stepping: a slow pull, then a quick reach. By pair, hind to front: how
 // far the foot goes along its step, and which way it swings out on the way back; x is outwards.
 // Around these places, further apart than where the legs hang when she is still.
-const STEP = [[0.1, 0.034], [0.12, 0.034], [0.15, 0.036], [-0.2, 0.046]]
+const STEP = [[0.1, 0.034], [0.12, 0.034], [0.15, 0.036], [-0.2, 0.054]]
 const ROUND = [[0.028, 0], [-0.016, 0.002], [-0.016, 0.008], [0.022, 0.01]]
 const APART = [[0.066, 0.14, -0.03], [0.102, 0.018, -0.03], [0.096, -0.047, -0.03], [0.058, -0.137, -0.02]]
 
@@ -34,11 +34,11 @@ export function createHang() {
     busy += (restless - busy) * soft(9)
     reel += (drawing - reel) * soft(8)
     // Her hind feet go hand over hand along the thread, and let it run when it runs fast.
-    const fast = Math.abs(slide) / STROKE, rate = max(clamp(fast, 0, 3), 2.8 * busy)
+    const fast = Math.abs(slide) / STROKE, rate = max(clamp(fast, 0, 3.4), 3.4 * busy)
     hold += (clamp(max(fast * 0.7, busy)) * (1 - reel) - hold) * soft(rate > 0.1 ? 10 : 3)
     hand += dt * rate * (slide < -0.02 ? -1 : 1)
-    draw += dt * 3.4 * reel
-    air += dt * (1.15 + 1.4 * busy)
+    draw += dt * 3.8 * reel
+    air += dt * (1.2 + 1.9 * busy)
 
     const breath = sin(clock * 2.1), beat = 2 * PI * air, pull = 2 * PI * draw
     const fright = startled > 0 ? ramp(startled, 0, 0.09) * (1 - ramp(startled, 0.36, 0.66)) : 0

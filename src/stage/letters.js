@@ -6,7 +6,7 @@ import { hypot } from './math.js'
 // placed exactly over the text the browser has set.
 const { unitsPerEm, lineTop } = glyphs.metrics
 
-const contents = element => { const range = document.createRange(); range.selectNodeContents(element); return range }
+export const contents = element => { const range = document.createRange(); range.selectNodeContents(element); return range }
 
 /** Where a run of text sits: left edge and baseline, relative to `box`, and its scale in px per font unit. */
 export function place(range, box, element) {

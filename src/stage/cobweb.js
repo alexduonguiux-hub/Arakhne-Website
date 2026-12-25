@@ -25,7 +25,7 @@ const begun = point => { const v = sin(point * 12.9898) * 43758.5453; return (v 
 export function createCobweb({ width, left, top, sheets = SHEETS }) {
   const nodes = [], pinned = [], edges = []
   // Threads are runs of STEPS points: rest place, the four nodes that carry it, their shares.
-  const rest = [], carry = [], share = [], styles = new Map(), motes = [], cables = []
+  const rest = [], carry = [], share = [], styles = new Map(), motes = [], cables = [], hooks = []
   let points = 0
   const metres = ([x, y]) => [left + x * width, top - y * width]
   const style = (alpha, wide, count = STEPS) => {
@@ -52,15 +52,22 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
       if (j) edges.push([me - 1, me])
       if (i) { edges.push([me - T, me]); if (j) edges.push([me - T - 1, me]) }
     }
+    /** What carries a place on the sheet: four nodes, and how it lies between them. */
+    const cell = (s, t) => { const g = s * (S - 1), h = t * (T - 1), i = min(S - 2, floor(g)), j = min(T - 2, floor(h)); return [first + i * T + j, g - i, h - j] }
+    hooks.push((s, t) => {
+      const [x, y] = metres(place(s, t)), [k, g, h] = cell(s, t)
+      const move = (d, c) => mix(mix(d[k * 2 + c], d[k * 2 + 2 + c], h), mix(d[(k + T) * 2 + c], d[(k + T) * 2 + 2 + c], h), g)
+      return () => [x + move(motion.shown, 0), y + move(motion.shown, 1)]
+    })
     /** One thread along a course through the sheet; `wild` is how far it strays from it. */
     const lay = (course, wild, alpha, wide, count = STEPS) => {
       const p1 = random() * 6.3, p2 = random() * 6.3, p3 = random() * 6.3, f = 0.7 + random() * 1.1
       style(alpha, wide, count)
       for (let i = 0; i < count; i++) {
         const u = i / (count - 1), [s0, t0] = course(u), s = max(0, min(1, s0)), t = max(0, min(1, t0)), ends = Math.sqrt(sin(PI * max(0.0001, min(1, u))))
-        const [x, y] = place(s, t), g = s * (S - 1), h = t * (T - 1), i0 = min(S - 2, floor(g)), j0 = min(T - 2, floor(h)), k = first + i0 * T + j0
+        const [x, y] = place(s, t), [k, g, h] = cell(s, t)
         rest.push(...metres([x + wild * ends * sin(p1 + u * 6.3 * f), y + wild * ends * (0.6 * sin(p2 + u * 6.3 * f) + 0.4 * sin(p3 + u * 14))]))
-        carry.push(k, k + T); share.push(g - i0, h - j0)
+        carry.push(k, k + T); share.push(g, h)
         points++
       }
     }
@@ -135,6 +142,8 @@ export function createCobweb({ width, left, top, sheets = SHEETS }) {
   }
   return {
     nearest: net.nearest, motion, draw, size: [nodes.length, edges.length, points],
+    /** Where the place (s, t) of sheet `n` is now, in metres, for something to hang from. */
+    hook: (n, s, t) => hooks[n](s, t),
     /** The stoutest threads at rest, in metres, each with its part of the spinning. */
     cables: cables.map(p => ({ from: begun(p), time: LAY, points: Array.from({ length: STEPS }, (_, i) => [rest[(p + i) * 2], rest[(p + i) * 2 + 1]]) })),
   }

@@ -1,44 +1,84 @@
 import { parseModel } from './model.js'
 import { createRenderer } from './renderer.js'
+import { createWeb } from './silk.js'
+import { createThread } from './thread.js'
 import { createWalker } from './walk.js'
+import { createIntro } from './intro.js'
+import { createPoster } from './poster.js'
+import { createScript } from './script.js'
+import { priceStrokes } from './letters.js'
+import { thrash } from './thrash.js'
 import { frame, isNight, layout, tone } from './story.js'
-import { clamp, cos, exp, floor, hypot, lerp, max, min, qaxis, qmul, qrot, sin, easeOut } from './math.js'
+import { clamp, cos, exp, floor, hypot, lerp, max, min, qaxis, qmul, qrot, ramp, sin } from './math.js'
 
 const FIT = [0.65, 1.07] // the design gathers the outer web sideways into a near circle
-const gather = (x, k) => (Math.abs(x) <= 0.155 ? x : Math.sign(x) * (0.155 + (Math.abs(x) - 0.155) * k))
+const NONE = 'a, button, input, select, textarea, label, dialog, summary, [contenteditable]'
 
-export async function createStage({ canvas, poster, url, measure, onFrame }) {
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
-  if (!gl) throw Error('WebGL is not available')
+async function download(url, bytes, onLoad) {
   const response = await fetch(url)
   if (!response.ok) throw Error(`Model ${response.status}`)
-  const model = parseModel(await response.arrayBuffer())
-  const renderer = createRenderer(gl, model)
-  const { header, data } = model
+  if (!response.body) return response.arrayBuffer()
+  const reader = response.body.getReader(), parts = []
+  let got = 0
+  for (let part; !(part = await reader.read()).done;) { parts.push(part.value); got += part.value.length; onLoad(min(1, got / bytes)) }
+  const all = new Uint8Array(got)
+  let at = 0
+  for (const part of parts) { all.set(part, at); at += part.length }
+  return all.buffer
+}
 
-  // Points a foot can hold: the strands, sampled every few millimetres.
-  const footholds = []
-  for (const [, first, count] of header.strands) {
-    const p = Array.from({ length: count }, (_, i) => [0, 1, 2].map(k => data.strandPoints[(first + i) * 3 + k] * header.silkScale))
-    for (let i = 1; i < count; i++) {
-      const a = p[i - 1], b = p[i], n = max(1, Math.round(hypot(b[0] - a[0], b[1] - a[1]) / 0.008))
-      for (let j = 0; j < n; j++) {
-        const [x, y, z] = [0, 1, 2].map(k => lerp(a[k], b[k], j / n))
-        footholds.push([gather(x, FIT[0]), gather(y, FIT[1]), z])
-      }
-    }
-  }
-  const walker = createWalker(footholds)
+export async function createStage({ canvas, poster: sheet, words, prices, url, bytes, opening, measure, onLoad, onFrame, onOpen }) {
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
+  if (!gl) throw Error('WebGL is not available')
+  const model = parseModel(await download(url, bytes, onLoad))
+  const { header, data } = model
+  const web = createWeb(model, FIT), silk = web.createMotion(), dragline = createThread()
+  const renderer = createRenderer(gl, model, web)
+  const walker = createWalker(web.footholds, {
+    sway: p => silk.at(p),
+    // Every footfall is felt in the strand.
+    onStep: (p, vx, vy) => silk.kick(p[0], p[1], vx * 0.16 + (Math.random() - 0.5) * 0.05, vy * 0.16 - 0.05, 0.028),
+  })
+  const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
+  const poster = createPoster(sheet, {
+    web, canvas,
+    paint(picture, width, height, parallax, hold) {
+      const before = shown
+      const scene = compose(picture, 0, hold, parallax)
+      shown = before
+      renderer.render(width, height, view.dpr, scene)
+    },
+  })
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, quiet = 1
-  let intro = still.matches || scrollY > 40 ? 1 : 0
-  let colour = null, night = 0
-  let flare = 0, shown = null, posterVisible = false, blank = false, posterTick = 0
+  let colour = null, night = 0, flare = 0, shown = null, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0 }
   const rotations = [], translations = []
   const open = new Float32Array(header.groups)
+
+  // ── Time. The scroll says where things should be; these say how fast they may get there.
+  const tempo = { dt: 0, instant: false }
+  let paces = {}
+  /** A clock that runs towards its goal at `rate`, and winds back faster. */
+  function follow(key, goal, rate) {
+    const p = (paces[key] ??= { s: 0 })
+    return (p.s = tempo.instant ? goal : p.s + clamp(goal - p.s, -4 * rate * tempo.dt, rate * tempo.dt))
+  }
+  /** A walk along a path: her own pace, faster when the page has run ahead; she turns to walk back. */
+  function walk(key, goal, rate, hurry = 0) {
+    const p = (paces[key] ??= { s: goal, v: 0, back: 0, idle: 0 })
+    if (tempo.instant || hurry >= 1) { p.s = goal; p.v = 0; p.back *= exp(-tempo.dt * 9); if (tempo.instant) p.back = 0 } else {
+      const gap = goal - p.s, limit = rate * (1 + 2.6 * min(1, Math.abs(gap)))
+      p.v += (clamp(gap * 8, -limit, limit) - p.v) * (1 - exp(-tempo.dt * 14))
+      p.s += p.v * tempo.dt
+      p.idle = Math.abs(p.v) < 0.03 ? p.idle + tempo.dt : 0
+      const away = p.v < -0.03 && p.s > 0.22 ? 1 : p.v > 0.03 || p.s <= 0.22 || p.idle > 0.9 ? 0 : p.back > 0.5 ? 1 : 0
+      p.back += clamp(away - p.back, -tempo.dt * 3.6, tempo.dt * 3.6)
+    }
+    return { s: p.s, flip: p.back * p.back * (3 - 2 * p.back) }
+  }
 
   function resize() {
     const m = measure()
@@ -46,13 +86,13 @@ export async function createStage({ canvas, poster, url, measure, onFrame }) {
     view = { ...m, dpr }
     canvas.width = Math.round(m.W * dpr)
     canvas.height = Math.round(m.canvasH * dpr)
-    if (poster) {
-      const r = poster.parentElement.getBoundingClientRect()
-      poster.width = min(canvas.width, Math.round(r.width * dpr))
-      poster.height = min(canvas.height, Math.round(r.height * dpr))
-      view.poster = { w: r.width, h: r.height }
-    }
-    L = layout(m)
+    poster.resize(dpr)
+    if (intro?.on) intro.layout(m.titleBox)
+    // The prices, three lines of them, for her to write.
+    const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
+    bill = strokes.length ? createScript(strokes, { begin: 0.75, span: 1.9, mess: 0.4 }) : null
+    if (bill) renderer.setScript('prices', bill)
+    L = Object.assign(layout(m), { follow, walk, titleW: m.titleBox.width, bill: bill ?? { begin: 0, end: 0.1 } })
     blank = false
   }
 
@@ -70,14 +110,16 @@ export async function createStage({ canvas, poster, url, measure, onFrame }) {
     return { i: 0, t: 0, q: 0 }
   }
 
+  // On her feet she can only turn so fast.
+  let heading = null
+  function steer(body, dt) {
+    if (!(body.planted > 0.5)) { heading = null; return }
+    if (heading == null || tempo.instant) heading = body.turn
+    else if (dt) heading += clamp((body.turn - heading) * (1 - exp(-dt * 16)), -3.3 * dt, 3.3 * dt)
+    body.turn = lerp(body.turn, heading, clamp(body.planted * 2 - 1))
+  }
+
   function poseFor(body, dt, web, hold) {
-    if (body.on === 'climb') {
-      const pose = model.pose('Ascend', body.climb)
-      // The clip rises 26 cm; stretch that so she clears the top of the screen.
-      body.y -= (pose.offset[1] - model.clips.Ascend.offset[1]) * 1.55 * body.size
-      pose.offset[1] = 0
-      return model.overlay(pose, 'HoldWeb', hold, 1 - clamp(body.climb * 8))
-    }
     const phase = body.phase - floor(body.phase + 1e-6)
     const thread = body.weave < 1 ? model.pose('Descend', clamp(phase)) : null
     const spin = body.spin ?? 1
@@ -88,87 +130,86 @@ export async function createStage({ canvas, poster, url, measure, onFrame }) {
     model.overlay(pose, 'HoldThread', hold, (1 - body.weave) * quiet)
     model.overlay(pose, 'HoldWeb', hold, body.weave * clamp((spin - 0.9) * 10))
     if (body.planted > 0 && web) {
-      const at = {
+      const joints = walker.update({
         x: (body.x - web.x) / web.size, y: (web.y - body.y) / web.size, turn: body.turn, size: body.size / web.size,
-      }
-      const joints = walker.update(at, dt, clock, header.center[2])
-      const walk = { joints: pose.joints.slice(), offset: [0, 0, 0] }
+      }, dt, clock, header.center[2])
+      const walk = { joints: pose.joints.slice(), offset: [...joints.shift, 0] }
       for (const j in joints) if (j >= 0) walk.joints[j] = joints[j]
       walk.joints[0] = joints.root
       walk.joints[1] = joints.abdomen
+      joints.palp.forEach((angle, i) => { walk.joints[43 + 2 * i] = qmul(walk.joints[43 + 2 * i], qaxis(1, 0, 0, angle)) })
       pose = model.mixPose(pose, walk, body.planted)
-    } else walker.reset()
+    } else if (!body.thrash && dt) walker.reset()
     return pose
   }
 
   // The dragline: ink marks fixed to the thread, so she slides along it.
-  function threadFrom(tip, size, alpha, slack) {
+  function threadFrom(tip, size, alpha, slack, elastic) {
     const top = -24, length = max(0, tip.y - top)
     if (alpha <= 0.01 || length <= 0) return null
     const side = tip.x - tip.anchor, q = size * 0.6
-    const x = t => tip.anchor + side * t + slack * 4 * t * (1 - t)
-    const path = new Float32Array(17 * 4)
-    for (let i = 0; i <= 16; i++) path.set([x(i / 16), top + (length * i) / 16, 0, 0.3 * alpha], i * 4)
+    const at = t => {
+      const r = elastic ? dragline.at(t) : [0, 0]
+      return [tip.anchor + side * t + slack * 4 * t * (1 - t) + r[0], top + length * t + r[1]]
+    }
+    const n = 32, path = new Float32Array((n + 1) * 4)
+    for (let i = 0; i <= n; i++) path.set([...at(i / n), 0, 0.3 * alpha], i * 4)
     const source = data.lineDots, tile = 0.72 * size, out = []
     for (let base = 0; base < length; base += tile) {
       for (let i = 0; i < source.length; i += 4) {
         const d = base + source[i + 1] * tile
         if (d > length) break
-        out.push(x(d / length) + source[i] * q, top + d, source[i + 2] * q, source[i + 3] * alpha)
+        const [x, y] = at(d / length)
+        out.push(x + source[i] * q, y, source[i + 2] * q, source[i + 3] * alpha)
       }
     }
     return { path, dots: Float32Array.from(out) }
   }
 
+  const lens = size => 1.72 * size // focal length the model was drawn for
+
   function compose(picture, dt, hold, parallax) {
-    const { web, body } = picture
-    const lens = size => 1.72 * size // focal length the model was drawn for
+    const { web, body, motion } = picture, main = motion === silk
     const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * (body?.on === 'thread' || !web ? 1 : 0.45)),
       qaxis(0, 1, 0, picture.yaw + parallax[0] * (web ? 0.4 : 1)))
     const scene = { night: picture.night, web: null, body: null, line: null }
     if (web) {
       model.webOpening(web.spin, open)
-      scene.web = { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open, fit: FIT, turn: tilt }
+      scene.web = { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open, fit: FIT, turn: tilt, motion }
     }
     if (body) {
+      if (web && motion.awake) {
+        // She rides whatever the silk under her does.
+        const [dx, dy] = motion.at([(body.x - web.x) / web.size, (web.y - body.y) / web.size]), k = web.size * 0.85 * clamp(web.spin * 2 - 1)
+        body.x += dx * k; body.y -= dy * k
+      }
+      if (main) steer(body, dt)
       const pose = poseFor(body, dt, web, hold)
-      model.flare(pose, flare, 1 - body.planted)
+      if (main) model.flare(pose, flare, 1 - body.planted)
+      if (body.thrash) thrash(pose, body.thrash)
       let { x, y } = body, z = 0
-      const loose = body.thread * (1 - body.weave)
+      const loose = body.thread * (1 - body.weave * (web ? 1 : 0))
       if (web && loose < 1) {
         // On the web she tips with it.
         const r = qrot(tilt, [x - web.x, web.y - y, 0]), w = 1 - r[2] / lens(web.size)
         x = lerp(x, web.x + r[0] / w, 1 - loose); y = lerp(y, web.y - r[1] / w, 1 - loose); z = r[2] * (1 - loose)
       }
       const anchor = x, reach = y + 24
-      const lean = swing.a * min(1, (460 * L.k) / max(1, reach)) // a long thread swings through a smaller angle
+      const lean = (swing.a + (body.lean || 0) * L.sway) * min(1, (460 * L.k) / max(1, reach)) // a long thread swings through a smaller angle
       x += sin(lean) * reach * loose
-      const spinQ = qaxis(0, 0, 1, body.turn + lean * loose)
+      if (main) { x += dragline.bob.x * loose; y += dragline.bob.y * loose }
+      const spinQ = qaxis(0, 0, 1, body.turn + (lean + (main ? clamp(dragline.bob.x / max(120, reach), -0.7, 0.7) : 0)) * loose)
       const turn = qmul(tilt, spinQ)
       const shift = qrot(turn, pose.offset)
       const tip = model.solve(pose, turn, rotations, translations)
       for (const t of translations) { t[0] += shift[0]; t[1] += shift[1]; t[2] += shift[2] + z / body.size }
       scene.body = { x, y, size: body.size, focal: lens(body.size), rotations, translations }
       const w = 1 - ((tip[2] + shift[2]) * body.size) / lens(body.size)
-      scene.line = threadFrom({ x: x + ((tip[0] + shift[0]) * body.size) / w, y: y - ((tip[1] + shift[1]) * body.size) / w, anchor },
-        body.size, body.thread, swing.lag * 26 * loose)
-      shown = { x, y, size: body.size, loose }
+      scene.tip = { x: x + ((tip[0] + shift[0]) * body.size) / w, y: y - ((tip[1] + shift[1]) * body.size) / w, anchor }
+      scene.line = threadFrom(scene.tip, body.size, body.thread, swing.lag * 26 * loose, main)
+      shown = { x, y, size: body.size, loose, tip: scene.tip, thread: body.thread }
     } else shown = null
     return scene
-  }
-
-  function drawPoster(hold) {
-    const { w, h } = view.poster, c = w / 464
-    const web = { x: w / 2 + 13.5 * c, y: h / 2 + 37.4 * c, size: 1980 * c, alpha: 1, spin: 1 }
-    const before = shown
-    const scene = compose({ web, body: { ...web, on: 'web', phase: 0, weave: 1, planted: 0, turn: 0, thread: 1 }, night: 1, yaw: 0, pitch: 0 },
-      0, hold, [pointer.x * 0.9, pointer.y * 0.9])
-    shown = before
-    renderer.render(poster.width, poster.height, view.dpr, scene)
-    const ctx = poster.getContext('2d')
-    ctx.clearRect(0, 0, poster.width, poster.height)
-    ctx.globalAlpha = 0.5
-    ctx.drawImage(canvas, 0, 0, poster.width, poster.height, 0, 0, poster.width, poster.height)
   }
 
   function tick(now) {
@@ -182,20 +223,25 @@ export async function createStage({ canvas, poster, url, measure, onFrame }) {
     const reduced = still.matches
     if (!reduced) clock += dt
     const target = clamp(scrollY, 0, view.end)
-    const previous = scrollAt ?? target
+    const jump = scrollAt == null || Math.abs(target - scrollAt) > view.H * 6, previous = jump ? target : scrollAt
     // Follow the page closely; jump when it moves by several screens at once.
-    scrollAt = reduced || scrollAt == null || Math.abs(target - previous) > view.H * 6 ? target : previous + (target - previous) * (1 - exp(-dt * 11))
+    if (jump) paces = {}
+    scrollAt = reduced || jump ? target : previous + (target - previous) * (1 - exp(-dt * 13))
     if (Math.abs(target - scrollAt) < 0.05) scrollAt = target
-    intro = reduced ? 1 : min(1, intro + dt / 2.6)
+    Object.assign(tempo, { dt, instant: reduced || tempo.settling })
 
     const { i, t, q } = locate(scrollAt)
-    const picture = frame(L, i, t, q)
-    if (intro < 1 && picture.body && i === 0) {
-      const fall = (1 - easeOut(intro)) * (L.heroBody.y - L.above)
-      picture.body.y -= fall
-      picture.body.phase -= fall / (0.257 * picture.body.size)
-      picture.yaw += 1.6 * (1 - easeOut(intro))
+    let picture = frame(L, i, t, q), opening = intro?.on
+    if (opening) {
+      if (reduced || i > 0) intro.finish()
+      else {
+        if (scrollAt > 4) intro.hurry()
+        intro.step(dt)
+        picture = intro.act(picture, L)
+      }
     }
+    silk.step(dt)
+    dragline.step(dt)
 
     const { body } = picture
     const travel = body && lastPhase != null && dt ? Math.abs(body.phase - lastPhase) / dt : 0
@@ -219,52 +265,145 @@ export async function createStage({ canvas, poster, url, measure, onFrame }) {
     colour = goal.map((v, k) => (colour && Math.abs(v - colour[k]) > 0.4 ? lerp(colour[k], v, ease) : v))
     night += ((isNight(goal) ? 1 : 0) - night) * ease
     picture.night = night
+    picture.motion = silk
 
-    onFrame({ scroll: scrollAt, tone: colour, title: picture.title })
+    // Each price line is set in type as soon as its silk is whole.
+    const writing = bill && picture.prices > 0 && picture.prices < bill.end + 1 ? bill : null
+    onFrame({ scroll: scrollAt, tone: colour, title: picture.title, prices: prices.map((_, n) => (bill ? ramp(picture.prices, bill.done[n], bill.done[n] + 0.45) : 1)) })
+    if (writing && body && !reduced) {
+      const middle = writing.middle(picture.prices)
+      aim += ((middle == null ? 0 : (middle / view.W - 0.5) * 0.4) - aim) * (1 - exp(-dt * 5))
+      body.lean += aim
+    } else aim = 0
 
     const hold = clock / 6
-    if (poster && posterVisible && (++posterTick % 2 || reduced)) { drawPoster(hold); blank = false }
+    if (poster.step(dt, { hold, pointer, still: reduced })) blank = false
+    webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
       shown = null
-      return
+    } else {
+      blank = false
+      const sway = body?.on === 'thread' ? 0.12 * sin(clock * 0.53) : 0
+      const scene = compose(picture, dt, hold, [pointer.x + (reduced ? 0 : sway), pointer.y])
+      const spray = (name, script, now, x, y) => {
+        scene.script = { name, x, y, now, radius: max(0.4, 0.0045 * view.titleSize) }
+        // Every shot kicks her back a little.
+        scene.strands = script.air(scene.tip, x, y, now, way => dragline.nudge(clamp(-way * 0.03, -20, 20), -16))
+      }
+      if (opening && intro.on && scene.tip) spray('title', intro.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
+      if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - scrollY)
+      if (webNow) webNow.turn = scene.web.turn
+      renderer.render(canvas.width, canvas.height, view.dpr, scene)
+      canvas.style.opacity = picture.opacity
     }
-    blank = false
-    const sway = body?.on === 'thread' ? 0.12 * sin(clock * 0.53) : 0
-    const scene = compose(picture, dt, hold, [pointer.x + (reduced ? 0 : sway), pointer.y])
-    renderer.render(canvas.width, canvas.height, view.dpr, scene)
-    canvas.style.opacity = picture.opacity
+    if (hover) { point(hover.x, hover.y); hover = null }
   }
 
+  // ── Hands. Any strand can be taken hold of, pulled and let go; so can the spider.
+  /** A point of the screen on the plane of the web, in web metres. */
+  function onWeb(x, y) {
+    const { x: cx, y: cy, size, turn } = webNow, hub = qrot(turn, [0, 0, header.center[2]])
+    const a = qrot(turn, [1, 0, 0]), b = qrot(turn, [0, 1, 0]), px = (x - cx) / size - hub[0], py = (cy - y) / size - hub[1], det = a[0] * b[1] - b[0] * a[1]
+    let u = 0, v = 0
+    for (let i = 0; i < 3; i++) {
+      const w = 1 - (u * a[2] + v * b[2]) / 1.72, qx = px * w, qy = py * w
+      u = (qx * b[1] - qy * b[0]) / det; v = (qy * a[0] - qx * a[1]) / det
+    }
+    return [u, v]
+  }
+
+  function pick(x, y, reach, take) {
+    const found = poster.pick(x, y, reach, take)
+    if (found) return found
+    if (shown) {
+      const near = hypot(x - shown.x, y - shown.y) < 0.085 * shown.size, startle = () => { if (!flare) flare = 0.0001 }
+      const { tip } = shown, length = tip.y + 24, t = (y + 24) / length
+      const hanging = shown.loose > 0.5 && shown.thread > 0.5
+      const line = hanging && t > 0.02 && t < 0.98 && Math.abs(x - lerp(tip.anchor, tip.x, t) - dragline.at(t)[0]) < reach
+      if (hanging && (near || line)) {
+        if (take) dragline.take(near ? 'spider' : 'thread', t, length)
+        return { on: near ? 'spider' : 'silk', tap: near ? startle : null, pull: dragline.pull, release: dragline.release }
+      }
+      if (near) return { on: 'spider', tap: startle, pull() {}, release() {} }
+    }
+    if (!webNow) return null
+    const hit = web.nearest(...onWeb(x, y), reach / webNow.size)
+    if (!hit) return null
+    const { size } = webNow
+    if (take) silk.take(hit)
+    return { on: 'silk', pull: (dx, dy) => silk.pull(dx / size, -dy / size), release: silk.release }
+  }
+
+  const cursor = name => { if (document.documentElement.dataset.hand !== name) document.documentElement.dataset.hand = name }
+  const point = (x, y) => { if (!held) cursor(pick(x, y, 12, false) ? 'open' : '') }
+  const free = e => !still.matches && !(e.target instanceof Element && e.target.closest(NONE) && !e.target.closest('.poster__poke'))
+
+  addEventListener('pointerdown', e => {
+    if (e.button || held || !free(e) || intro?.on) return
+    const found = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 14 : 24, true)
+    if (!found) return
+    held = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }
+    cursor('closed')
+  })
+  // No text selection while a strand is in hand.
+  addEventListener('mousedown', e => { if (held) e.preventDefault() })
   addEventListener('pointermove', e => {
+    if (held?.id === e.pointerId) {
+      const dx = e.clientX - held.x, dy = e.clientY - held.y
+      held.moved = max(held.moved, hypot(dx, dy))
+      held.pull(dx, dy)
+      return
+    }
     if (e.pointerType !== 'mouse' || still.matches) return
     pointer.tx = (e.clientX / view.W - 0.5) * 0.62
     pointer.ty = (e.clientY / view.H - 0.5) * 0.3
-    // Brushing past gives the thread a push.
+    hover = free(e) ? { x: e.clientX, y: e.clientY } : null
+    if (!hover) cursor('')
+    // Brushing past gives the thread, or a strand, a push.
     if (shown?.loose > 0.5 && hypot(e.clientX - shown.x, e.clientY - shown.y) < 0.09 * shown.size) swing.v += clamp(e.movementX / 900, -0.05, 0.05)
+    else if (webNow && hover && hypot(e.movementX, e.movementY) > 6) {
+      const p = onWeb(e.clientX, e.clientY)
+      if (web.nearest(...p, 10 / webNow.size)) silk.kick(...p, clamp(e.movementX / 60, -0.5, 0.5), clamp(-e.movementY / 60, -0.5, 0.5), 0.022)
+    }
   }, { passive: true })
-  addEventListener('click', e => {
-    if (e.target.closest('a, button, input, [contenteditable]') || !shown || still.matches || flare) return
-    if (hypot(e.clientX - shown.x, e.clientY - shown.y) < 0.1 * shown.size) flare = 0.0001
-  })
+  const letGo = e => {
+    if (held?.id !== e.pointerId) return
+    held.release()
+    if (e.type === 'pointerup' && held.moved < 5) held.tap?.()
+    held = null
+    cursor('')
+  }
+  addEventListener('pointerup', letGo)
+  addEventListener('pointercancel', letGo)
+  for (const type of ['wheel', 'keydown', 'pointerdown', 'touchmove']) addEventListener(type, () => intro?.on && intro.hurry(), { passive: true })
+
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(raf)
     if (!document.hidden) { last = 0; raf = requestAnimationFrame(tick) }
   })
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); cancelAnimationFrame(raf) })
   canvas.addEventListener('webglcontextrestored', () => location.reload())
-  if (poster) new IntersectionObserver(([e]) => { posterVisible = e.isIntersecting }).observe(poster)
 
   resize()
   raf = requestAnimationFrame(tick)
   return {
     resize,
+    poke: poster.poke,
     get marks() { return view.marks },
+    get state() { return { held: held?.on, shown, web: webNow, silk: silk.awake, intro: intro?.on ? intro.now : null, paces } },
     /** Stops the loop and draws one settled frame, for screenshots. */
     settle(seconds = 0) {
       cancelAnimationFrame(raf)
-      scrollAt = colour = null; intro = 1; swing.a = swing.v = 0; pointer.x = pointer.y = 0
-      for (let i = 0; i < max(1, seconds * 60); i++) step(1 / 60)
+      intro?.finish()
+      scrollAt = colour = null; swing.a = swing.v = 0; pointer.x = pointer.y = 0
+      silk.rest(); dragline.rest()
+      tempo.settling = true
+      step(1 / 60)
+      tempo.settling = false
+      for (let i = 1; i < seconds * 60; i++) step(1 / 60)
     },
+    /** Moves the picture on by hand, frame by frame. */
+    advance(seconds) { cancelAnimationFrame(raf); for (let i = 0; i < Math.round(seconds * 60); i++) step(1 / 60) },
   }
 }

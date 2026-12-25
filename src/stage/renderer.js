@@ -53,6 +53,7 @@ uniform vec2 uFit;       // horizontal and vertical gather of the outer rings
 uniform float uAlpha;
 attribute vec4 aPosition;
 attribute vec4 aInk;
+attribute vec2 aShift;   // how far this mark has been pulled, metres
 varying vec3 vDot;
 float gather(float x, float k){ return abs(x) <= .155 ? x : sign(x)*(.155 + (abs(x) - .155)*k); }
 void main(){
@@ -60,6 +61,7 @@ void main(){
   float f = uOpen[g];
   vec3 p = aPosition.xyz*uUnit*f;
   p.xy = vec2(gather(p.x, uFit.x), gather(p.y, uFit.y));
+  p.xy += aShift*min(1., f*f);
   p = rot(uTurn, p);
   gl_Position = f < .009 ? vec4(2., 2., 2., 1.) : place(p, 0.);
   float r = aPosition.w*uUnit/16.*f*uObject.z/gl_Position.w;
@@ -69,6 +71,23 @@ void main(){
   float facing = .38 + .62*sqrt(abs(rot(uTurn, vec3(0., 0., 1.)).z));
   float a = aInk.x/255.*min(1., f*3.)*facing*uAlpha;
   if (aPosition.w > 0.) a *= min(1., (r + .007)/(.71*radius));
+  vDot = vec3(a, extent, radius);
+}`
+
+// Strokes of silk that appear one mark after another: the hero title and the prices.
+const strokeVertex = `precision highp float;
+uniform vec4 uScreen;    // width, height, minimum radius, pixel ratio
+uniform vec4 uStroke4;   // corner x, y, time, radius
+attribute vec4 aMark;    // x, y, when it is laid, when it is absorbed
+varying vec3 vDot;
+void main(){
+  vec2 at = uStroke4.xy + aMark.xy;
+  gl_Position = vec4(at.x*2./uScreen.x - 1., 1. - at.y*2./uScreen.y, 0., 1.);
+  float age = uStroke4.z - aMark.z;
+  float radius = sqrt(pow(uStroke4.w*(1. + 1.3*exp(-max(age, 0.)*9.))*uScreen.w, 2.) + uScreen.z*uScreen.z);
+  float extent = ceil(radius + 1.)*2.;
+  gl_PointSize = extent;
+  float a = step(0., age)*(1. - smoothstep(aMark.w, aMark.w + .5, uStroke4.z));
   vDot = vec3(a, extent, radius);
 }`
 
@@ -94,7 +113,7 @@ void main(){
   gl_FragColor = vec4(uInk*a, a);
 }`
 
-export function createRenderer(gl, model) {
+export function createRenderer(gl, model, web) {
   const { header, data } = model
   const build = (vertex, fragment) => {
     const program = gl.createProgram()
@@ -136,23 +155,18 @@ export function createRenderer(gl, model) {
   const spider = build(spiderVertex(header.slots.length), spiderFragment)
   const silk = build(silkVertex, inkFragment)
   const thread = build(threadVertex, inkFragment)
+  const stroke = build(strokeVertex, inkFragment)
 
   const surface = { p: buffer(data.surfacePosition), n: buffer(data.surfaceNormal), i: buffer(data.surfaceIndex, gl.ELEMENT_ARRAY_BUFFER), count: data.surfaceIndex.length }
   const marks = { p: buffer(data.dotPosition), n: buffer(data.dotNormal), k: buffer(data.dotInk), count: data.dotInk.length / 4 }
   const dots = { p: buffer(data.silkPosition), k: buffer(data.silkInk), count: data.silkInk.length / 4 }
 
   // A faint continuous line under the stippled silk.
-  const lineP = [], lineK = []
-  for (const [group, first, count] of header.strands) {
-    const alpha = 255 * (group < 4 ? 0.2 : group === 11 ? 0.19 : 0.16)
-    for (let i = 0; i < count - 1; i++) for (const j of [i, i + 1]) {
-      const o = (first + j) * 3
-      lineP.push(data.strandPoints[o], data.strandPoints[o + 1], data.strandPoints[o + 2], 0)
-      lineK.push(alpha, group, 0, 0)
-    }
-  }
-  const lines = { p: buffer(Int16Array.from(lineP)), k: buffer(Uint8Array.from(lineK)), count: lineK.length / 4 }
-  const threadBuffer = gl.createBuffer(), threadLine = gl.createBuffer()
+  const lines = { p: buffer(web.lineP), k: buffer(web.lineK), count: web.lineK.length / 4 }
+  const pulled = { dots: gl.createBuffer(), lines: gl.createBuffer() }
+  const scripts = {}
+  const upload = (b, array) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, array, gl.DYNAMIC_DRAW) }
+  const threadBuffer = gl.createBuffer(), threadLine = gl.createBuffer(), strandBuffer = gl.createBuffer()
 
   const bones = new Float32Array(header.slots.length * 8)
   gl.enable(gl.CULL_FACE)
@@ -160,6 +174,14 @@ export function createRenderer(gl, model) {
   gl.clearColor(0, 0, 0, 0)
 
   return {
+    /** Keeps a text as marks [x, y, laid, absorbed] and the pairs of marks a line joins. */
+    setScript(name, { marks, joins }) {
+      const script = (scripts[name] ??= { marks: gl.createBuffer(), joins: gl.createBuffer() })
+      upload(script.marks, marks)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, script.joins)
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, joins, gl.STATIC_DRAW)
+      Object.assign(script, { points: marks.length / 4, count: joins.length })
+    },
     /** width and height in device pixels; every length in `scene` is in CSS pixels. */
     render(width, height, dpr, scene) {
       const { night } = scene
@@ -181,13 +203,48 @@ export function createRenderer(gl, model) {
         gl.uniform1fv(silk.u.uOpen, web.open)
         gl.uniform2fv(silk.u.uFit, web.fit)
         gl.uniform1f(silk.u.uAlpha, web.alpha)
+        const moving = web.motion?.awake
+        if (moving) { upload(pulled.dots, web.motion.dots); upload(pulled.lines, web.motion.lines) }
+        gl.vertexAttrib2f(silk.at('aShift'), 0, 0) // read when nothing is pulled
         gl.uniform3fv(silk.u.uInk, ink)
         gl.uniform1i(silk.u.uStroke, 1)
-        bind([[silk.at('aPosition'), lines.p, gl.SHORT], [silk.at('aInk'), lines.k, gl.UNSIGNED_BYTE]])
+        bind([[silk.at('aPosition'), lines.p, gl.SHORT], [silk.at('aInk'), lines.k, gl.UNSIGNED_BYTE], ...(moving ? [[silk.at('aShift'), pulled.lines, gl.FLOAT, 2]] : [])])
         gl.drawArrays(gl.LINES, 0, lines.count)
         gl.uniform1i(silk.u.uStroke, 0)
-        bind([[silk.at('aPosition'), dots.p, gl.SHORT], [silk.at('aInk'), dots.k, gl.UNSIGNED_BYTE]])
+        bind([[silk.at('aPosition'), dots.p, gl.SHORT], [silk.at('aInk'), dots.k, gl.UNSIGNED_BYTE], ...(moving ? [[silk.at('aShift'), pulled.dots, gl.FLOAT, 2]] : [])])
         gl.drawArrays(gl.POINTS, 0, dots.count)
+      }
+
+      const script = scene.script && scripts[scene.script.name]
+      if (script) {
+        const { x, y, now, radius } = scene.script
+        gl.useProgram(stroke.program)
+        gl.uniform4f(stroke.u.uScreen, width / dpr, height / dpr, 0.4, dpr)
+        gl.uniform4f(stroke.u.uStroke4, x, y, now, radius)
+        gl.uniform3fv(stroke.u.uInk, ink)
+        bind([[stroke.at('aMark'), script.marks, gl.FLOAT]])
+        gl.uniform1i(stroke.u.uStroke, 1)
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, script.joins)
+        gl.drawElements(gl.LINES, script.count, gl.UNSIGNED_SHORT, 0)
+        gl.uniform1i(stroke.u.uStroke, 0)
+        gl.drawArrays(gl.POINTS, 0, script.points)
+      }
+
+      // Loose strands in flight, as separate pieces [x, y, radius, alpha] pairs, stippled along the way.
+      if (scene.strands?.lines.length) {
+        gl.useProgram(thread.program)
+        gl.uniform4f(thread.u.uScreen, width / dpr, height / dpr, 1, 0)
+        gl.uniform3fv(thread.u.uInk, ink)
+        gl.uniform1i(thread.u.uStroke, 1)
+        upload(strandBuffer, scene.strands.lines)
+        bind([[thread.at('aDot'), strandBuffer, gl.FLOAT]])
+        gl.drawArrays(gl.LINES, 0, scene.strands.lines.length / 4)
+        gl.uniform1i(thread.u.uStroke, 0)
+        gl.uniform4f(thread.u.uScreen, width, height, 1, 0.42 * Math.max(1, dpr * 0.75))
+        for (let i = 0; i < scene.strands.dots.length; i++) if (i % 4 !== 3) scene.strands.dots[i] *= dpr
+        upload(threadBuffer, scene.strands.dots)
+        bind([[thread.at('aDot'), threadBuffer, gl.FLOAT]])
+        gl.drawArrays(gl.POINTS, 0, scene.strands.dots.length / 4)
       }
 
       if (line && line.dots.length) {

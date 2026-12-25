@@ -12,6 +12,10 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/ZenArakhne-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/ZenDS-label.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// The opening plays only for someone arriving at the top; if anything stalls, the page shows itself.
+(r=>{r.classList.add('js');if(!location.hash&&scrollY<40&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('loading');setTimeout(()=>r.dataset.stage||r.classList.remove('loading'),15000)}})(document.documentElement)
+</script>
 <link rel="stylesheet" href="/src/style.css">
 <script type="module" src="/src/main.js"></script>
 </head>
@@ -25,6 +29,7 @@
 </header>
 
 <canvas class="stage" id="stage" aria-hidden="true"></canvas>
+<p class="loader label" aria-hidden="true"><span>0</span></p>
 
 <main>
   <section class="hero under" id="top">
@@ -57,7 +62,7 @@
       <p class="display" aria-label="The capital alphabet, figures and punctuation">ABCDEFGHIJKLMNOPQRSTUVWXYZ&amp;12<wbr>34567890!?$</p>
       <a class="btn" href="#poster"><span class="label">Type specimens</span></a>
     </div>
-    <div class="poster-slot" id="poster"><figure class="poster" aria-label="Specimen poster: the word SPECIMEN over a spider on her web">
+    <div class="poster-slot" id="poster"><figure class="poster" aria-label="Specimen poster: the word SPECIMEN over a spider on her web, draped with old cobwebs">
       <canvas class="poster__stage" aria-hidden="true"></canvas>
       <div class="poster__letters" aria-hidden="true">
         <span style="--x:18.32;--y:7.85">S</span><span style="--x:215.04;--y:7.85">E</span>
@@ -66,14 +71,16 @@
         <span style="--x:86.35;--y:520.36">E</span><span style="--x:293.92;--y:520.36">N</span>
       </div>
       <figcaption>© 2026 Đìzai Studio<br>Version 1.000</figcaption>
+      <canvas class="poster__cover" aria-hidden="true"></canvas>
+      <button class="poster__poke" type="button" aria-label="Poke the spider"></button>
     </figure></div>
   </section>
 
   <section class="tester" id="tester">
     <h2 class="sr">Type tester</h2>
-    <div class="tester__field display" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Type here to try Zen Arakhne" spellcheck="false" data-placeholder="Tester"></div>
+    <div class="tester__field display" contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Type here to try Zen Arakhne" spellcheck="false" data-placeholder="Click to write your own story"></div>
     <form class="tester__controls label">
-      <label>Weight <input type="range" name="weight" min="400" max="700" value="500"><output>500</output></label>
+      <label>Weight <input type="range" name="weight" min="400" max="700" value="400"><output>400</output></label>
       <label>Size <input type="range" name="size" min="40" max="260" value="150"><output>150</output></label>
       <button class="btn" type="button" name="italic" aria-pressed="false"><span class="label">Italic</span></button>
       <button class="btn" type="button" name="caps" aria-pressed="true"><span class="label">Capitals</span></button>
@@ -82,8 +89,16 @@
   </section>
 
   <section class="glyphs" id="glyphs">
-    <div class="glyphs__ghost" aria-hidden="true"><span class="display">Glyphs</span></div>
     <h2 class="sr">Glyphs</h2>
+    <div class="glyphs__view">
+      <div class="glyphs__tabs label" role="group" aria-label="Style">
+        <button type="button" data-style="normal" aria-pressed="true">Roman</button><button type="button" data-style="italic" aria-pressed="false">Italic</button>
+        <i></i>
+        <button type="button" data-weight="400" aria-pressed="true">Regular</button><button type="button" data-weight="500" aria-pressed="false">Medium</button><button type="button" data-weight="600" aria-pressed="false">SemiBold</button><button type="button" data-weight="700" aria-pressed="false">Bold</button>
+      </div>
+      <div class="glyphs__large"><span></span></div>
+      <div class="glyphs__name label"><p aria-live="polite"><b></b><span></span></p><button type="button">Copy</button></div>
+    </div>
     <div class="glyphs__sheet"></div>
   </section>
 
@@ -107,7 +122,17 @@
         </div>
       </li>
     </ul>
-    <footer class="label price__end">© 2026 Đìzai Studio<br>Version 1.000</footer>
+  </section>
+
+  <section class="faq" id="faq">
+    <h2 class="label">FAQ</h2>
+    <details name="faq"><summary><span class="label">01</span><span class="faq__q">What can I do with the license?</span></summary><p class="text">Use the fonts anywhere, for yourself or for clients. Just don’t share the files.</p></details>
+    <details name="faq"><summary><span class="label">02</span><span class="faq__q">How many people can use it?</span></summary><p class="text">Your whole team, on any number of computers.</p></details>
+    <details name="faq"><summary><span class="label">03</span><span class="faq__q">Can my client use the fonts?</span></summary><p class="text">They can receive designs and PDFs. To install the fonts, they need their own license.</p></details>
+    <details name="faq"><summary><span class="label">04</span><span class="faq__q">What is not allowed?</span></summary><p class="text">Sharing, reselling or modifying the font files, or bundling them in templates others can extract.</p></details>
+    <details name="faq"><summary><span class="label">05</span><span class="faq__q">Can I trademark a logo made with Zen Arakhne?</span></summary><p class="text">Yes. The typeface itself stays with Đìzai Studio.</p></details>
+    <details name="faq"><summary><span class="label">06</span><span class="faq__q">Which file should I install?</span></summary><p class="text">One variable file per style, or the static OTFs, but not both. Use WOFF2 for the web.</p></details>
+    <footer class="label">© 2026 Đìzai Studio<br>Version 1.000</footer>
   </section>
 </main>
 
@@ -120,6 +145,7 @@
     <a href="#tester">Tester</a>
     <a href="#glyphs">Glyphs</a>
     <a href="#price">Buy</a>
+    <a href="#faq">FAQ</a>
   </nav>
 </dialog>
 </body>

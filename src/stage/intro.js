@@ -1,0 +1,52 @@
+import { titleStrokes } from './letters.js'
+import { createScript } from './script.js'
+import { clamp, cos, easeOut, max, ramp } from './math.js'
+
+// The opening: she drops in on her thread and shoots the hero title out of silk. As soon
+// as a word is whole, the real text takes its place.
+const DROP = 1.15
+const CYCLE = 0.257 // metres climbed in one Descend clip
+
+export function createIntro({ renderer, words, onEnd }) {
+  let script = null, now = 0, rush = 1, on = true, aim = 0
+
+  function finish() {
+    if (!on) return
+    on = false
+    words.forEach(w => w.classList.add('spun'))
+    onEnd()
+  }
+
+  return {
+    get on() { return on },
+    get now() { return now },
+    get script() { return script },
+    finish,
+    /** Someone is in a hurry: play the rest quickly. */
+    hurry() { rush = 5 },
+    /** Reads the title from the page as set, and decides when each contour is drawn. */
+    layout(box) {
+      if (!on) return
+      const strokes = titleStrokes(words, box, max(1.7, box.width / 700))
+      if (!strokes.length) return finish()
+      script = createScript(strokes, { begin: 0.95, span: 1.75, mess: 0.18 })
+      renderer.setScript('title', script)
+    },
+    step(dt) {
+      now += dt * rush
+      words.forEach((w, i) => { if (now >= script.done[i]) w.classList.add('spun') })
+      if (now > script.end + 0.9) finish()
+    },
+    /** Her part: a long swing down, then bracing against every shot. */
+    act({ body, ...picture }, L) {
+      const e = easeOut(now / DROP), fall = (1 - e) * (body.y - L.above), middle = script.middle(now)
+      body.y -= fall
+      body.phase -= fall / (CYCLE * body.size)
+      aim += ((middle == null ? 0 : (middle / L.titleW - 0.5) * 0.34) - aim) * 0.07
+      body.lean = (body.lean || 0) + 0.62 * (1 - e) * cos(now * 4.4) + aim
+      body.weave = ramp(now, 0.72, 0.98) * (1 - ramp(now, script.end - 0.3, script.end + 0.35))
+      body.spin = clamp((now - 0.8) / (script.end - 0.7))
+      return { ...picture, body, yaw: picture.yaw + 1.7 * (1 - e) }
+    },
+  }
+}

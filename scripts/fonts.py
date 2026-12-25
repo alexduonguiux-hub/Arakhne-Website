@@ -1,6 +1,6 @@
-"""Builds the web fonts in public/fonts and src/data/glyphs.json from the source files.
+"""Builds the web fonts in public/fonts and the files in src/data from the source fonts.
 
-needs: pip install fonttools brotli uharfbuzz
+needs: pip install fonttools brotli uharfbuzz skia-pathops
 usage: python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2
 """
 import json, shutil, sys, unicodedata
@@ -54,12 +54,67 @@ def shape(text, **features):
 pairs = [a + b for case in (ascii_uppercase, ascii_lowercase) for a in case for b in case]
 ligatures = [p for p in pairs if shape(p, liga=1, calt=0) != shape(p, liga=0, calt=0)]
 alternates = [p for p in pairs if p not in ligatures and shape(p) != shape(p, liga=0, calt=0)]
-data = [
+groups_out = [
     ['Uppercase', groups['Uppercase']], ['Lowercase', groups['Lowercase']], ['Ligatures', ligatures],
     ['Contextual alternates', alternates],
     ['Figures', groups['Figures']], ['Accented uppercase', accented['Uppercase']],
     ['Accented lowercase', accented['Lowercase']], ['Punctuation & symbols', groups['Punctuation & symbols']],
 ]
+glyf = f['glyf']
+top = lambda ch: glyf[cmap[ord(ch)]].yMax
+metrics = {
+    'unitsPerEm': f['head'].unitsPerEm, 'lineTop': f['hhea'].ascent,
+    'Ascender': top('l'), 'Cap height': f['OS/2'].sCapHeight, 'X-height': f['OS/2'].sxHeight, 'Baseline': 0,
+    'Descender': glyf[cmap[ord('p')]].yMin,
+}
+names = {ch: unicodedata.name(ch, '') for _, chars in groups_out for ch in chars if len(ch) == 1}
 (root / 'src/data').mkdir(parents=True, exist_ok=True)
-(root / 'src/data/glyphs.json').write_text(json.dumps(data, ensure_ascii=False))
-print([(k, len(v)) for k, v in data], sep='\n')
+(root / 'src/data/glyphs.json').write_text(json.dumps({'metrics': metrics, 'names': names, 'groups': groups_out}, ensure_ascii=False))
+print([(k, len(v)) for k, v in groups_out], metrics)
+
+# Outlines of the hero title (word by word) and of the price lines, for the silk
+# the spider spins them from. The text is read from index.html.
+import re, html
+import pathops
+from fontTools.pens.recordingPen import DecomposingRecordingPen
+page = (root / 'index.html').read_text()
+plain = lambda markup: html.unescape(re.sub(r'<[^>]+>', ' ', markup)).upper()
+
+def outline(source, weight, text, features):
+    """One list of glyphs per word; a glyph is a list of contours, a contour a list of lines and quadratics."""
+    m = instantiateVariableFont(TTFont(source), {'wght': weight})
+    m.flavor = None; raw = BytesIO(); m.save(raw)
+    font, glyphs, order = hb.Font(hb.Face(raw.getvalue())), m.getGlyphSet(), m.getGlyphOrder()
+    buf = hb.Buffer(); buf.add_str(text); buf.guess_segment_properties(); hb.shape(font, buf, {'rclt': 0, **features})
+    words, x = [], None
+    for info, at in zip(buf.glyph_infos, buf.glyph_positions):
+        if text[info.cluster].isspace(): x = None; continue
+        if x is None: words.append([]); x = 0
+        path = pathops.Path(); glyphs[order[info.codepoint]].draw(path.getPen(glyphSet=glyphs)); path.simplify(fix_winding=True)
+        pen = DecomposingRecordingPen(glyphs); path.draw(pen)
+        place = lambda points: [round(v) for px, py in points for v in (px + x + at.x_offset, py + at.y_offset)]
+        contours = []
+        for op, points in pen.value:
+            if op == 'closePath': continue
+            if op == 'moveTo': contours.append([place(points)]); continue
+            if points[-1] is None:  # only off-curve points: start half-way between two
+                (ax, ay), (bx, by) = points[-2], points[0]
+                points = (*points[:-1], ((ax + bx) / 2, (ay + by) / 2))
+                contours.append([place(points[-1:])])
+            # Split at implied on-curve points, so each entry is a line (2 numbers) or one quadratic (4).
+            while op == 'qCurveTo' and len(points) > 2:
+                (ax, ay), (bx, by) = points[0], points[1]
+                contours[-1].append(place([points[0], ((ax + bx) / 2, (ay + by) / 2)])); points = points[1:]
+            contours[-1].append(place(points))
+        words[-1].append(contours)
+        x += at.x_advance
+    return words
+
+title = plain(re.search(r'hero__title">(.*?)</h1>', page, re.S).group(1))
+prices = re.findall(r'<p class="display( italic)?">([^<]*)</p><a class="btn"', page)
+data = {
+    'title': {'words': title.split(), 'outlines': outline(upright, 400, title, {})},
+    'prices': [{'text': plain(t), 'outlines': outline(italic if slanted else upright, 400, plain(t), {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0})[0]} for slanted, t in prices],
+}
+(root / 'src/data/outlines.json').write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')))
+print(len(data['title']['words']), 'title words,', [p['text'] for p in data['prices']])

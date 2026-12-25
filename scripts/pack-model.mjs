@@ -100,7 +100,7 @@ put('lineDots', Float32Array.from(lineDots))
 put('strandPoints', Int16Array.from(strandPoints, Math.round))
 
 // Clips: joint rotations as int16 quaternions, root offset and web opening as floats.
-const keep = ['Flare', 'Descend', 'Weave', 'Ascend', 'HoldThread', 'HoldWeb', 'HoldHigh']
+const keep = ['Flare', 'Descend', 'Weave', 'HoldThread', 'HoldWeb']
 const webNodes = gltf.nodes.flatMap((n, i) => (n.extras?.role && n.extras.role !== 'line' ? [i] : []))
 const clips = keep.map(name => {
   const clip = gltf.animations.find(a => a.name === name)

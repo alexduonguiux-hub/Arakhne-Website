@@ -23,24 +23,32 @@ npm run build
 | `index.html` | All copy, prices and buy links |
 | `src/style.css` | Layout and type; `--u` is one pixel of the 1512 × 982 frames |
 | `src/stage/story.js` | The storyboard: position, zoom, clip and page colour for each beat and each transition |
-| `src/stage/stage.js` | Scroll → picture, thread, pendulum, pointer, poster |
-| `src/stage/model.js` | Plays and blends the model's own clips (Descend, Weave, Ascend, Hold…, Flare) |
-| `src/stage/walk.js` | Walks her over the web, feet on the strands |
+| `src/stage/stage.js` | Scroll → picture, her pace, the pendulum, and the pointer (pull a strand, the thread or her) |
+| `src/stage/intro.js`, `script.js`, `letters.js` | The opening, and writing in silk: strands shot at the outlines of the title and the prices |
+| `src/stage/walk.js` | Her gait: feet on the strands, legs lifting in turn, always at the speed she covers ground |
+| `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
+| `src/stage/poster.js`, `cobweb.js`, `thrash.js` | The specimen poster: its own web, the old cobwebs over it, and the struggle when she is poked |
+| `src/stage/model.js` | Plays and blends the model's own clips (Descend, Weave, Hold…, Flare) |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
-| `src/ui/` | Menu, type tester, glyph sheet |
+| `src/ui/` | Menu, type tester, glyph viewer |
+| `src/data/` | Glyph names and outlines, written by `scripts/fonts.py` |
 
 ## Storyboard
 
 | Beat | Section | What she does |
 |---|---|---|
-| 0 → 1 | Hero | runs down the thread, spins the web (Weave), walks off to the lower left |
+| – | Opening | swings down and shoots the hero title out of silk, contour by contour |
+| 0 → 1 | Hero | runs down the thread, spins the web (Weave), walks off to the lower left while the title climbs |
 | 1 → 2 | 927 glyphs | the camera moves into the web, she leaves the frame |
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |
-| 4 → 5 | Specimens | climbs away (Ascend), the web stays |
+| 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |
 | 5 → 6 | Tester, glyphs | the web closes |
 | 6 → 7 | Take the thread | comes down in front of the text |
-| 7 → 8 | Pricing | drops in front of the price list |
+| 7 → 8 | Pricing | swings down, shoots the prices out of silk, lets herself down past them |
+| 8 → 9 | FAQ | drops out of sight |
+
+The opening plays when someone arrives at the top of the page. It is skipped for deep links and for reduced motion; scrolling, clicking or a key speeds it up.
 
 ## Regenerating assets
 
@@ -50,7 +58,7 @@ The source model is not in the repository. Put the export at `model/Vespera-Ink.
 npm run model
 ```
 
-After a new version of the fonts (needs `pip install fonttools brotli uharfbuzz`):
+After a new version of the fonts or a change to the hero title or the price lines (needs `pip install fonttools brotli uharfbuzz skia-pathops`):
 
 ```bash
 python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2

@@ -1,28 +1,80 @@
-import groups from '../data/glyphs.json'
+import { metrics, names, groups } from '../data/glyphs.json'
 
+const lines = ['Ascender', 'Cap height', 'X-height', 'Baseline', 'Descender']
+const title = glyph => [...glyph].map(c => names[c] || '').join(' + ') + ([...glyph].length > 1 ? ' ligature' : '')
+const code = glyph => [...glyph].map(c => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`).join(' ')
+
+/** The glyph sheet: the chosen glyph large on the left against its metrics, every glyph on the right. */
 export function setupGlyphs(section) {
-  const sheet = section.querySelector('.glyphs__sheet'), ghost = section.querySelector('.glyphs__ghost span')
-  const word = ghost.textContent
-  for (const [name, glyphs] of groups) {
-    const title = document.createElement('h3'), list = document.createElement('ul')
-    title.className = 'label'
-    title.textContent = `${name} ${glyphs.length}`
+  const $ = s => section.querySelector(s), sheet = $('.glyphs__sheet'), stage = $('.glyphs__large'), large = $('.glyphs__large span')
+  const [name, points, copy] = [$('.glyphs__name b'), $('.glyphs__name span'), $('.glyphs__name button')]
+  let chosen = null
+
+  // The em box is 1; every line sits at its height above the baseline.
+  for (const line of lines) {
+    const rule = document.createElement('div')
+    rule.className = 'glyphs__line label'
+    rule.style.setProperty('--at', metrics[line] / metrics.unitsPerEm)
+    rule.innerHTML = `<span>${line}</span><span>${metrics[line]}</span>`
+    stage.append(rule)
+  }
+  for (const [group, glyphs] of groups) {
+    const heading = document.createElement('h3'), list = document.createElement('div')
+    heading.className = 'label'
+    heading.innerHTML = `${group} <span>${glyphs.length}</span>`
+    list.className = 'glyphs__grid'
     for (const glyph of glyphs) {
-      const item = document.createElement('li'), button = document.createElement('button')
+      const button = document.createElement('button')
       button.type = 'button'
       button.textContent = glyph
-      item.append(button)
-      list.append(item)
+      button.setAttribute('aria-label', title(glyph).toLowerCase())
+      list.append(button)
     }
-    sheet.append(title, list)
+    sheet.append(heading, list)
   }
-  const show = glyph => {
-    ghost.textContent = glyph || word
-    ghost.classList.toggle('big', Boolean(glyph))
+
+  function show(button) {
+    if (!button || button === chosen) return
+    chosen?.removeAttribute('aria-current')
+    chosen = button
+    chosen.setAttribute('aria-current', 'true')
+    large.textContent = button.textContent
+    name.textContent = title(button.textContent)
+    points.textContent = code(button.textContent)
+    fit()
   }
-  const pick = e => show(e.target.closest('button')?.textContent)
-  sheet.addEventListener('pointerover', pick)
-  sheet.addEventListener('focusin', pick)
-  sheet.addEventListener('pointerleave', () => show())
-  sheet.addEventListener('focusout', () => show())
+  // Wide glyphs and pairs step down until they fit between the labels.
+  function fit() {
+    large.style.setProperty('--fit', 1)
+    const room = stage.clientWidth * 0.8, wide = large.offsetWidth
+    stage.style.setProperty('--fit', Math.min(1, room / (wide || 1)))
+  }
+
+  const pick = e => show(e.target.closest('.glyphs__grid button'))
+  for (const type of ['pointerover', 'focusin', 'click']) sheet.addEventListener(type, pick)
+  // Arrow keys walk the grid.
+  sheet.addEventListener('keydown', e => {
+    const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: 0 }[e.key]
+    if (step === undefined || !chosen) return
+    e.preventDefault()
+    const all = [...sheet.querySelectorAll('button')], columns = getComputedStyle(chosen.parentElement).gridTemplateColumns.split(' ').length
+    all[all.indexOf(chosen) + (step || (e.key === 'ArrowDown' ? columns : -columns))]?.focus()
+  })
+  $('.glyphs__tabs').addEventListener('click', e => {
+    const tab = e.target.closest('button')
+    if (!tab) return
+    const kind = tab.dataset.weight ? 'weight' : 'style'
+    for (const other of section.querySelectorAll(`[data-${kind}]`)) other.setAttribute('aria-pressed', String(other === tab))
+    section.style.setProperty(`--${kind}`, tab.dataset[kind])
+    fit()
+  })
+  let told = 0
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(chosen.textContent); copy.textContent = 'Copied' } catch { copy.textContent = 'Not copied' }
+    clearTimeout(told)
+    told = setTimeout(() => { copy.textContent = 'Copy' }, 1400)
+  })
+  new ResizeObserver(fit).observe(stage)
+  document.fonts.ready.then(fit)
+  show(sheet.querySelector('button'))
 }

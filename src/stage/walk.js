@@ -1,4 +1,4 @@
-import { abs, sin, cos, PI, sqrt, min, max, hypot, atan2, TAU, clamp, ramp, add, sub, mul, dot, cross, unit, qmul, qinv, qrot, qaxis } from './math.js'
+import { abs, sin, cos, PI, min, max, hypot, atan2, clamp, ramp, add, sub, mul, dot, cross, unit, qmul, qinv, qrot, qaxis } from './math.js'
 
 // Leg solver from the model's own source (gait.mjs), in its units: 5000 to the metre.
 const UNITS = 5000
@@ -71,16 +71,21 @@ const angles = (leg, frames) => {
 // Resting footholds on a web, in metres from the body: hind, two middle, front pair.
 const stance = [[0.071, 0.139], [0.112, 0.043], [0.112, -0.034], [0.075, -0.139]]
 
-/**
- * Lets the spider walk anywhere on a web. Planted feet stay on their strand while
- * the body moves; a foot that falls behind lifts and reaches for the next strand.
- * Legs step in two alternating sets of four, as spiders do.
- */
-export function createWalker(footholds) {
-  const feet = legs.map(({ j, s }, i) => ({ set: (j + (s > 0 ? 0 : 1)) % 2, at: null, from: null, to: null, t: 1, time: 0.2, phase: i * 0.77 }))
-  let last = null, pace = 0
+// One full cycle of a leg covers this much ground (metres of spider); feet are down for DUTY of it.
+const STRIDE = 0.08, DUTY = 0.64
+const easeSwing = t => (t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2)
 
-  // Nearest point on a spun strand, in web metres.
+/**
+ * Lets the spider walk anywhere on a web. The gait clock runs on the ground she covers, not
+ * on time, so the legs always match her speed. Legs lift in two sets of four, each set
+ * rippling from hind to front; a planted foot stays on its strand, even while that moves.
+ */
+export function createWalker(footholds, { sway, onStep }) {
+  const feet = legs.map(({ j, s }, i) => ({
+    offset: ((j + (s > 0 ? 0 : 1)) % 2) * 0.5 - j * 0.055, at: null, from: null, to: null, t: 1, time: 0.2, phase: i * 0.77, ready: true,
+  }))
+  let last = null, pace = 0, cycle = 0, trail = 0
+
   const snap = (x, y, reach) => {
     let best = null, d = reach * reach
     for (const p of footholds) {
@@ -91,63 +96,78 @@ export function createWalker(footholds) {
   }
 
   /**
-   * body: { x, y, turn, size } in web metres and radians. `size` is spider scale over web scale.
-   * Returns leg joint rotations keyed by joint index.
+   * body: { x, y, turn, size } in web metres and radians; `size` is spider scale over web scale.
+   * Returns joint rotations keyed by joint index, plus the sway of the body itself.
    */
   function update(body, dt, clock, depth) {
-    const c = cos(body.turn), s = sin(body.turn)
-    const toWeb = (x, y) => [body.x + (x * c - y * s) * body.size, body.y + (x * s + y * c) * body.size]
-    const toBody = ([x, y]) => {
-      const a = (x - body.x) / body.size, b = (y - body.y) / body.size
+    const c = cos(body.turn), s = sin(body.turn), { size } = body
+    const toWeb = (x, y) => [body.x + (x * c - y * s) * size, body.y + (x * s + y * c) * size]
+    const toBody = (x, y) => {
+      const a = (x - body.x) / size, b = (y - body.y) / size
       return [a * c + b * s, b * c - a * s]
     }
-    const moved = last && hypot(body.x - last.x, body.y - last.y) < 0.12 ? last : body
+    const same = last && hypot(body.x - last.x, body.y - last.y) < 0.12, before = same ? last : body
     const step = max(dt, 1 / 240)
-    const vx = clamp((body.x - moved.x) / step, -1.2, 1.2), vy = clamp((body.y - moved.y) / step, -1.2, 1.2)
-    const spin = clamp((body.turn - moved.turn) / step, -4, 4)
-    const speed = hypot(vx, vy) + abs(spin) * 0.09
-    pace += (speed - pace) * (1 - Math.exp(-dt * 10))
-    if (moved !== last) for (const f of feet) f.at = null
+    const vx = clamp((body.x - before.x) / step, -1.4, 1.4), vy = clamp((body.y - before.y) / step, -1.4, 1.4)
+    const spin = clamp((body.turn - before.turn) / step, -7, 7)
+    if (!same) for (const f of feet) f.at = null
     last = { ...body }
 
-    const busy = [0, 0]
-    for (const f of feet) if (f.t < 1) busy[f.set]++
-    const joints = {}
+    // Turning on the spot also covers ground, at the radius of the feet.
+    const ground = hypot(vx, vy) / size + abs(spin) * 0.075
+    pace += (ground - pace) * (1 - Math.exp(-dt * 12))
+    const going = pace > 0.012, rate = clamp(pace / STRIDE, 0.7, 5.2), work = clamp(pace * 7)
+    if (going) cycle += rate * dt
+    const swinging = feet.filter(f => f.t < 1).length
+
+    // The body rocks with the gait and the abdomen drags behind it.
+    const beat = 2 * PI * cycle, breath = sin(clock * 2.1)
+    trail += (clamp(-spin * 0.07, -0.3, 0.3) - trail) * (1 - Math.exp(-dt * 7))
+    const shift = [0.0032 * sin(beat + 0.4) * work, 0.0026 * sin(2 * beat) * work]
+    const root = qmul(qaxis(0, 0, 1, 0.042 * sin(beat) * work), qmul(qaxis(0, 1, 0, 0.05 * sin(beat + 0.7) * work), qaxis(1, 0, 0, 0.05 + 0.012 * breath + 0.022 * sin(2 * beat + 0.5) * work)))
+    const unroot = qinv(root), joints = { root, shift }
+    joints.abdomen = qmul(qaxis(1, 0, 0, -0.06 + 0.02 * breath + 0.03 * sin(2 * beat - 0.6) * work), qaxis(0, 0, 1, trail - 0.075 * sin(beat - 0.9) * work))
+    joints.palp = [0.1, 0.1].map((k, i) => k * sin(clock * 7.3 + i * 2.4) * (0.4 + work))
+
     legs.forEach((leg, i) => {
-      const f = feet[i], home = side(leg.s, [...stance[leg.j], 0])
-      const lead = min(0.13, 0.05 + 0.05 / (pace + 0.35))
-      const turnX = -spin * lead * home[1], turnY = spin * lead * home[0]
-      const goal = toWeb(home[0] + turnX, home[1] + turnY)
-      goal[0] += vx * lead; goal[1] += vy * lead
-      if (!f.at) { f.at = f.to = snap(...goal, 0.03 * body.size); f.t = 1 }
-      const local = toBody(f.to), off = hypot(local[0] - home[0], local[1] - home[1])
-      const late = off > 0.052
-      if (f.t >= 1 && (off > 0.024 && !busy[1 - f.set] || late) && pace > 0.004) {
-        f.from = f.at; f.to = snap(...goal, 0.03 * body.size); f.t = 0
-        f.time = clamp(0.03 / (pace + 0.05), 0.09, 0.26)
-        busy[f.set]++
+      const f = feet[i], home = side(leg.s, stance[leg.j])
+      const turnBy = seconds => [-spin * seconds * home[1], spin * seconds * home[0]]
+      const aim = seconds => {
+        const [tx, ty] = turnBy(seconds), g = toWeb(home[0] + tx, home[1] + ty)
+        return snap(g[0] + vx * seconds, g[1] + vy * seconds, 0.026 * size)
       }
-      let arc = 0
+      if (!f.at) { f.at = f.to = aim(0); f.t = 1 }
+      const local = toBody(f.at[0], f.at[1]), off = hypot(local[0] - home[0], local[1] - home[1])
+      const place = (((cycle + f.offset) % 1) + 1) % 1, window = place < 1 - DUTY
+      if (!window) f.ready = true
+      // Lift in turn; lift early if the leg is over-stretched; tidy up slowly once she stops.
+      const lift = f.t >= 1 && ((going && window && f.ready && off > 0.01) || off > 0.066 || (!going && off > 0.022 && swinging < 1))
+      if (lift) {
+        f.ready = false
+        f.time = going ? clamp((1 - DUTY) / rate, 0.075, 0.26) : 0.28
+        f.from = f.at; f.to = aim(f.time + (going ? DUTY / rate / 2 : 0)); f.t = 0
+      }
+      let arc = 0, tip = f.at
       if (f.t < 1) {
         f.t = min(1, f.t + dt / f.time)
-        const e = f.t * f.t * (3 - 2 * f.t)
-        arc = sin(PI * f.t)
-        f.at = [f.from[0] + (f.to[0] - f.from[0]) * e, f.from[1] + (f.to[1] - f.from[1]) * e, f.from[2] + (f.to[2] - f.from[2]) * e]
+        const e = easeSwing(f.t)
+        // Up fast, forward, then a slower reach down on to the strand.
+        arc = sin(PI * f.t ** 0.72)
+        f.at = f.t >= 1 ? f.to : [0, 1, 2].map(k => f.from[k] + (f.to[k] - f.from[k]) * e)
+        tip = f.at
+        if (f.t >= 1) onStep?.(f.to, vx, vy)
       }
-      const [x, y] = toBody(f.at)
-      // Quiet feet keep testing their thread.
-      const probe = ramp(sin(clock * 0.9 + f.phase * 4.1), 0.8, 1) * (1 - clamp(pace * 12))
-      const target = mul([x, y, (depth + f.at[2]) / body.size + 0.024 * arc + 0.012 * probe], UNITS)
-      angles(leg, fit(leg, target, 0.1 * sin(clock * 1.7 + f.phase) * (0.3 + arc), 0.84 * arc + 0.5 * probe, 0.9 * arc + 0.4 * probe))
+      const give = f.t >= 1 ? sway(f.to) : [0, 0]
+      let [x, y] = toBody(tip[0] + give[0], tip[1] + give[1])
+      x -= shift[0]; y -= shift[1]
+      // Front legs feel their way; a quiet foot now and then tests its strand.
+      const front = leg.j === 3 ? 1 : 0, probe = ramp(sin(clock * 0.9 + f.phase * 4.1), 0.8, 1) * (1 - clamp(pace * 12))
+      const high = arc * (0.02 + 0.011 * front) + 0.012 * probe
+      const target = mul(qrot(unroot, [x, y - 0.006 * front * arc, (depth + tip[2]) / size + high]), UNITS)
+      angles(leg, fit(leg, target, 0.09 * sin(clock * 1.7 + f.phase) * (0.3 + arc), 0.8 * arc + 0.5 * probe, (0.75 + 0.35 * front) * arc + 0.4 * probe))
         .forEach((q, k) => { joints[leg.first + k] = q })
     })
-    const beat = clock * 2.1, busyWalk = clamp(pace * 6)
-    joints.root = qmul(qaxis(0, 0, 1, 0.035 * sin(beat * 3.1) * busyWalk), qaxis(1, 0, 0, 0.05 + 0.012 * sin(beat)))
-    joints.abdomen = qmul(qaxis(1, 0, 0, -0.06 + 0.02 * sin(beat)), qaxis(0, 0, 1, -0.05 * sin(beat * 3.1 - 0.7) * busyWalk))
-    // The root tilt above must not drag planted feet along.
-    const undo = qinv(joints.root)
-    for (const leg of legs) joints[leg.first] = qmul(undo, joints[leg.first])
     return joints
   }
-  return { update, reset() { last = null } }
+  return { update, reset() { last = null; trail = 0 }, get pace() { return pace } }
 }

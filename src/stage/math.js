@@ -1,9 +1,10 @@
-export const { sin, cos, PI, sqrt, min, max, hypot, atan2, abs, exp, sign, floor } = Math
-export const TAU = PI * 2
+export const { sin, cos, PI, min, max, hypot, atan2, abs, exp, sign, floor } = Math
 export const clamp = (x, a = 0, b = 1) => min(b, max(a, x))
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = x => ((x = clamp(x)), x * x * (3 - 2 * x))
 export const ramp = (x, a, b) => smooth((x - a) / (b - a))
+/** Eased at both ends, but moving from the first pixel of scroll. */
+export const glide = x => ((x = clamp(x)), 0.55 * x + 0.45 * smooth(x))
 export const easeOut = x => 1 - (1 - clamp(x)) ** 3
 
 export const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]

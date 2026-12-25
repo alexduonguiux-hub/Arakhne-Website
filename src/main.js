@@ -6,16 +6,29 @@ import { clamp, lerp, ramp } from './stage/math.js'
 
 const $ = s => document.querySelector(s)
 const root = document.documentElement
-root.classList.add('js')
 
 setupMenu($('#menu'), $('.nav .nav__menu'))
 setupTester($('.tester'))
 setupGlyphs($('.glyphs'))
 
 // Sections in storyboard order. Each holds its picture while it fills the screen.
-const sections = ['.count', '.myth', '.languages', '.specimens', '.tester', '.thread', '.price'].map($)
-const title = $('.hero__title'), hero = $('.hero'), glyphs = $('.glyphs'), poster = $('.poster')
+const sections = ['.count', '.myth', '.languages', '.specimens', '.tester', '.thread', '.price', '.faq'].map($)
+const title = $('.hero__title'), hero = $('.hero'), glyphs = $('.glyphs'), poster = $('.poster'), price = $('.price')
+const priceLines = [...price.querySelectorAll('.display')]
 let rise = 0, below = 0, posterFrom = 0
+
+// The title in words, so each can take over from its silk when it is finished.
+const words = []
+for (const node of [...title.childNodes]) {
+  if (node.nodeType !== Node.TEXT_NODE) continue
+  node.replaceWith(...node.data.split(/(\s+)/).filter(Boolean).map(part => {
+    if (!part.trim()) return part
+    const word = document.createElement('span')
+    word.textContent = part
+    words.push(word)
+    return word
+  }))
+}
 
 function measure() {
   const W = root.clientWidth, H = $('.hero .pin').offsetHeight, end = root.scrollHeight - innerHeight
@@ -28,15 +41,25 @@ function measure() {
   // The poster waits under the fold until the page starts to move, then catches up.
   posterFrom = $('.specimens').offsetTop
   below = Math.max(0, H - $('.poster-slot').offsetTop)
-  return { W, H, u, portrait, end, marks, canvasH: $('#stage').offsetHeight, heroTop, threadTop: H / 2 + 7.5 * u - $('.thread__title').offsetHeight / 2 }
+  return {
+    W, H, u, portrait, end, marks, heroTop, rise,
+    canvasH: $('#stage').offsetHeight,
+    threadTop: H / 2 + 7.5 * u - $('.thread__title').offsetHeight / 2,
+    titleBox: title.getBoundingClientRect(), titleSize: parseFloat(getComputedStyle(title).fontSize),
+    priceBox: price.getBoundingClientRect(), priceTop: price.offsetTop,
+  }
 }
 
 let shownTone = ''
 const themeColor = $('meta[name=theme-color]')
-function onFrame({ scroll, tone, title: lift }) {
+function onFrame({ scroll, tone, title: lift, prices }) {
   const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
   poster.style.transform = wait ? `translate3d(0, ${wait.toFixed(2)}px, 0)` : ''
   title.style.transform = lift ? `translate3d(0, ${(-lift * rise).toFixed(2)}px, 0)` : ''
+  priceLines.forEach((line, i) => {
+    const opacity = prices[i] >= 1 ? '' : prices[i].toFixed(2)
+    if (line.style.opacity !== opacity) line.style.opacity = opacity
+  })
   const bg = `rgb(${tone.map(Math.round).join(' ')})`
   if (bg === shownTone) return
   shownTone = bg
@@ -48,18 +71,30 @@ function onFrame({ scroll, tone, title: lift }) {
   themeColor.content = bg
 }
 
+const counter = $('.loader span')
+const onLoad = share => { root.style.setProperty('--load', share.toFixed(3)); counter.textContent = Math.round(share * 100) }
+const show = () => root.classList.remove('loading')
+
 document.fonts.ready.then(async () => {
   try {
-    const stage = await createStage({ canvas: $('#stage'), poster: $('.poster__stage'), url: `${import.meta.env.BASE_URL}model/vespera.bin`, measure, onFrame })
+    const stage = await createStage({
+      canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show,
+      poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
+      url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
+      opening: root.classList.contains('loading'),
+    })
     let queued = 0
     const refresh = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(stage.resize) }
     addEventListener('resize', refresh)
     new ResizeObserver(refresh).observe($('main'))
+    // Pointers poke her through the canvas; this is for the keyboard.
+    $('.poster__poke').addEventListener('click', e => { if (!e.detail) stage.poke() })
     if (import.meta.env.DEV) window.arakhneStage = stage // for screenshots
     root.dataset.stage = 'ready'
   } catch (error) {
     // The page reads without the spider; colours fall back to the CSS ones.
     console.error(error)
     root.dataset.stage = 'off'
+    show()
   }
 })

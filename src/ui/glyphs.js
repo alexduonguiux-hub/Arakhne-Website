@@ -5,10 +5,21 @@ const lines = ['Ascender', 'Cap height', 'X-height', 'Baseline', 'Descender']
 const title = glyph => [...glyph].map(c => names[c] || '').join(' + ') + ([...glyph].length > 1 ? ' ligature' : '')
 const code = glyph => [...glyph].map(c => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`).join(' ')
 
+/** Puts text on the clipboard, the old way where a page in a frame may not use the new one. */
+async function write(text) {
+  try { await navigator.clipboard.writeText(text); return true } catch {
+    const give = e => { e.clipboardData.setData('text/plain', text); e.preventDefault() }
+    document.addEventListener('copy', give, { once: true })
+    const done = document.execCommand('copy')
+    document.removeEventListener('copy', give)
+    return done
+  }
+}
+
 /** The glyph sheet: the chosen glyph large on the left against its metrics, every glyph on the right. */
 export function setupGlyphs(section) {
   const $ = s => section.querySelector(s), sheet = $('.glyphs__sheet'), stage = $('.glyphs__large'), large = $('.glyphs__large span')
-  const [name, points, copy] = [$('.glyphs__name b'), $('.glyphs__name span'), $('.glyphs__name button')]
+  const [name, points, toast] = [$('.glyphs__name b'), $('.glyphs__name span'), $('.glyphs__toast')]
   const pen = document.createElement('canvas').getContext('2d')
   const outline = createOutline(stage, groups.flatMap(([, glyphs]) => glyphs))
   let chosen = null // the glyph picked; another may be on show while the pointer passes over it
@@ -71,7 +82,10 @@ export function setupGlyphs(section) {
   // The pointer only tries glyphs on: leaving the sheet brings back the one that was clicked.
   sheet.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') show(e.target.closest('.glyphs__grid button')) })
   sheet.addEventListener('pointerleave', () => show(chosen))
-  sheet.addEventListener('click', e => choose(e.target.closest('.glyphs__grid button')))
+  sheet.addEventListener('click', e => {
+    const button = e.target.closest('.glyphs__grid button')
+    if (button) { choose(button); copy() }
+  })
   // Arrow keys walk the grid, and choose as they go.
   sheet.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: 0 }[e.key]
@@ -91,12 +105,17 @@ export function setupGlyphs(section) {
     section.style.setProperty(`--${kind}`, tab.dataset[kind])
     fit()
   })
+  // Clicking a glyph copies it, and says so.
   let told = 0
-  copy.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(chosen.textContent); copy.textContent = 'Copied' } catch { copy.textContent = 'Not copied' }
+  async function copy() {
+    const glyph = chosen.textContent, done = await write(glyph)
+    toast.innerHTML = `${done ? 'Copied' : 'Not copied'} <b></b>`
+    toast.lastChild.textContent = glyph
+    toast.classList.add('is-on')
     clearTimeout(told)
-    told = setTimeout(() => { copy.textContent = 'Copy' }, 1400)
-  })
+    told = setTimeout(() => toast.classList.remove('is-on'), 1400)
+  }
+  $('.glyphs__name button').addEventListener('click', copy)
   new ResizeObserver(fit).observe(stage)
   document.fonts.ready.then(fit)
   choose(sheet.querySelector('button'))

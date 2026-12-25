@@ -315,6 +315,9 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .glyphs__name p span { opacity: .55; }
 .glyphs__name button { letter-spacing: inherit; text-transform: inherit; position: relative; }
 .glyphs__name button::after { content: ''; position: absolute; inset: -12px; }
+.glyphs__toast { position: fixed; z-index: 2; left: 75%; bottom: max(24px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px; background: var(--ink); color: var(--bg); translate: -50% 20px; opacity: 0; transition: opacity .2s, translate .2s; pointer-events: none; text-box: normal; white-space: nowrap; }
+.glyphs__toast.is-on { translate: -50% 0; opacity: 1; }
+.glyphs__toast b { font: var(--style) var(--weight) 26px/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; letter-spacing: 0; text-transform: none; }
 .glyphs__sheet { padding-top: 96px; }
 .glyphs__sheet h3 { height: 28px; display: flex; gap: 10px; align-items: center; margin-bottom: 20px; text-box: normal; }
 .glyphs__sheet h3 span { opacity: .5; }
@@ -390,6 +393,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .glyphs__tabs button { padding: 0 6px; font-size: 12px; }
   .glyphs__large { margin: 12px 0; }
   .glyphs__sheet { padding-top: 32px; }
+  .glyphs__toast { left: 50%; }
   .faq { padding-top: 96px; }
   .faq h2 { margin-bottom: 32px; }
   .faq summary { padding: 18px 44px 18px 0; row-gap: 12px; }

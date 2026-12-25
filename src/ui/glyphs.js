@@ -11,7 +11,7 @@ export function setupGlyphs(section) {
   const [name, points, copy] = [$('.glyphs__name b'), $('.glyphs__name span'), $('.glyphs__name button')]
   const pen = document.createElement('canvas').getContext('2d')
   const outline = createOutline(stage, groups.flatMap(([, glyphs]) => glyphs))
-  let chosen = null
+  let chosen = null // the glyph picked; another may be on show while the pointer passes over it
 
   // The em box is 1; every line sits at its height above the baseline.
   for (const line of lines) {
@@ -37,11 +37,15 @@ export function setupGlyphs(section) {
     sheet.append(heading, list)
   }
 
-  function show(button) {
-    if (!button || button === chosen) return
+  function choose(button) {
+    if (!button) return
     chosen?.removeAttribute('aria-current')
     chosen = button
     chosen.setAttribute('aria-current', 'true')
+    show(button)
+  }
+  function show(button) {
+    if (!button || button.textContent === large.textContent) return
     large.textContent = button.textContent
     name.textContent = title(button.textContent)
     points.textContent = code(button.textContent)
@@ -64,8 +68,10 @@ export function setupGlyphs(section) {
     outline.draw(large, { glyph: large.textContent, style: fontStyle, weight: +fontWeight, scale: em / metrics.unitsPerEm })
   }
 
-  // The large glyph stays until another one is clicked; passing over the grid changes nothing.
-  sheet.addEventListener('click', e => show(e.target.closest('.glyphs__grid button')))
+  // The pointer only tries glyphs on: leaving the sheet brings back the one that was clicked.
+  sheet.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') show(e.target.closest('.glyphs__grid button')) })
+  sheet.addEventListener('pointerleave', () => show(chosen))
+  sheet.addEventListener('click', e => choose(e.target.closest('.glyphs__grid button')))
   // Arrow keys walk the grid, and choose as they go.
   sheet.addEventListener('keydown', e => {
     const step = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 0, ArrowUp: 0 }[e.key]
@@ -75,7 +81,7 @@ export function setupGlyphs(section) {
     const all = [...sheet.querySelectorAll('button')], columns = getComputedStyle(from.parentElement).gridTemplateColumns.split(' ').length
     const next = all[all.indexOf(from) + (step || (e.key === 'ArrowDown' ? columns : -columns))]
     next?.focus()
-    show(next)
+    choose(next)
   })
   $('.glyphs__tabs').addEventListener('click', e => {
     const tab = e.target.closest('button')
@@ -93,5 +99,5 @@ export function setupGlyphs(section) {
   })
   new ResizeObserver(fit).observe(stage)
   document.fonts.ready.then(fit)
-  show(sheet.querySelector('button'))
+  choose(sheet.querySelector('button'))
 }

@@ -180,6 +180,9 @@ const show = () => root.classList.remove('loading')
 
 document.fonts.ready.then(async () => {
   try {
+    // The numbers are out of sight before there is a spider, and again whenever they have been measured: no picture is waited for.
+    measure()
+    push(scrollY)
     stage = await createStage({
       canvas: $('#stage'), words, prices: priceLines, guides, measure, onFrame, onTitle, onLoad, onOpen: show, sound,
       poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
@@ -195,7 +198,7 @@ document.fonts.ready.then(async () => {
         // and go the window does; everything in the page stays as it is.
         const rest = [root.clientWidth, $('.hero .pin').offsetHeight, $('#stage').offsetHeight, devicePixelRatio, main.offsetWidth, glyphs.offsetTop, faq.offsetTop - glyphs.offsetHeight].join()
         if (rest === settled) stage.stretch(bounds())
-        else { settled = rest; stage.resize() }
+        else { settled = rest; stage.resize(); push(scrollY) }
       })
     }
     addEventListener('resize', refresh)

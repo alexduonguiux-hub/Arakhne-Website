@@ -181,7 +181,7 @@ section { position: relative; z-index: 3; color: var(--ink); }
 @keyframes arrive { from { opacity: 0; } }
 .nav { transition: opacity .7s; }
 .loading .nav { opacity: 0; }
-.loading .hero__title { visibility: hidden; }
+.loading :is(.hero__title, .count) { visibility: hidden; } /* the numbers begin on the first screen, where they are pushed in later */
 .woven .hero__title { color: transparent; transform-origin: 0 0; } /* it is drawn as a part of the web (src/stage/title.js) */
 
 /* Silk under the hand */
@@ -194,7 +194,7 @@ html { touch-action: pan-y pinch-zoom; }
 .cobweb { position: absolute; pointer-events: none; }
 .cobweb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 main .cobweb { opacity: .48; }
-.loading .cobweb { visibility: visible; }
+.loading .hero .cobweb { visibility: visible; }
 .languages h2, .specimens__set .display { position: relative; }
 
 /* 1–2 */

@@ -45,8 +45,9 @@ a { color: inherit; text-decoration: none; }
 .back__foot p:last-child { text-align: right; }
 
 /* 2 */
-.title h1 { position: absolute; inset: 636px 0 auto; text-align: center; font-size: 132px; line-height: 1; }
-.title__facts { position: absolute; left: 0; right: 0; bottom: 110px; display: flex; justify-content: center; gap: 72px; }
+/* The name from margin to margin: Z stands .039 em in from its origin. */
+.title h1 { position: absolute; left: calc(var(--side) - .039em); top: 765.5px; font-size: 312.2px; line-height: 1; white-space: nowrap; text-box: trim-both cap alphabetic; }
+.title__facts { position: absolute; left: 0; right: 0; bottom: 36px; line-height: 14px; display: flex; justify-content: center; gap: 72px; }
 
 /* 3, 4 */
 .info aside { position: absolute; left: var(--side); top: 116px; width: 372px; bottom: 92px; display: flex; flex-direction: column; gap: 24px; font-size: 25px; line-height: 1.1; }

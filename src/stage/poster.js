@@ -17,7 +17,7 @@ export function createPoster({ card, stage, cover }, { canvas, paint }) {
   const cobweb = createCobweb({ width: W / SIZE, left: -(W / 2 + HUB[0]) / SIZE, top: (W / ratio / 2 + HUB[1]) / SIZE }), wisps = createWisps()
   const sheet = document.createElement('canvas') // the cobwebs as last drawn, under the moving veils
   let c = 1, w = 0, h = 0, dpr = 1, visible = false, tick = 0, stale = true, topAt = null, since = 0, pace = 1 / 60
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; stale = true; topAt = null }, { rootMargin: '20% 0px' }).observe(card)
+  new IntersectionObserver(seen => { visible = seen.at(-1).isIntersecting; stale = true; topAt = null }, { rootMargin: '20% 0px' }).observe(card)
 
   const local = (x, y) => {
     const r = card.getBoundingClientRect(), size = SIZE * c

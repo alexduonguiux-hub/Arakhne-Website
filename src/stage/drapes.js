@@ -65,7 +65,8 @@ export function createDrapes(words) {
     home.append(canvas)
     // `sheet` keeps the cobweb as it is at rest, to go under the moving veils.
     const drape = { spot, home, canvas, sheet: document.createElement('canvas'), cobweb, wisps, box, middle, em: 0, word: -1, spun: 1, on: false, visible: false, stale: true, colours: '', topAt: null, kept: false }
-    new IntersectionObserver(([e]) => { drape.visible = e.isIntersecting; drape.topAt = null }, { rootMargin: '10% 0px' }).observe(canvas)
+    // Several reports may come at once; the last one holds.
+    new IntersectionObserver(seen => { drape.visible = seen.at(-1).isIntersecting; drape.topAt = null }, { rootMargin: '10% 0px' }).observe(canvas)
     return [drape]
   })
   let dpr = 1, wind = 0, tick = 0, inHand = null

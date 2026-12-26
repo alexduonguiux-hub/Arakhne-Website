@@ -544,6 +544,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   if (intro) Promise.resolve(ready?.()).then(() => { waiting = false })
   return {
     resize,
+    /** Only the end of the page has moved. */
+    stretch() { const { marks, end } = measure(); Object.assign(view, { marks, end }) },
     openMenu(dialog) {
       menu.open(dialog, shown, view)
       step(0) // the canvas has just moved in the page

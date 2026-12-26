@@ -381,7 +381,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .price .note .text { max-width: 14.3em; text-align: center; font-feature-settings: 'rclt' 0, 'case', 'zero', 'liga' 0, 'calt' 0; text-wrap: balance; }
 
 /* 13 */
-.faq { min-height: 100svh; display: flex; flex-direction: column; padding: calc(120 * var(--u)) var(--pad) 24px; }
+.faq { --fold: cubic-bezier(.3, 0, .1, 1); min-height: 100svh; display: flex; flex-direction: column; padding: calc(120 * var(--u)) var(--pad) 24px; }
 .faq h2 { margin-bottom: calc(56 * var(--u)); }
 .faq details { border-top: 1px solid; }
 .faq details:last-of-type { border-bottom: 1px solid; }
@@ -390,12 +390,26 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary .label { grid-column: 1 / 4; opacity: .55; }
 .faq__q { grid-column: 4 / 12; font-size: clamp(28px, 56 * var(--u), 72px); line-height: 1; letter-spacing: -.0179em; }
-.faq summary::before, .faq summary::after { content: ''; position: absolute; right: 0; top: 50%; width: 20px; height: 1px; background: currentColor; transition: rotate .35s; }
+.faq summary::before, .faq summary::after { content: ''; position: absolute; right: 0; top: 50%; width: 20px; height: 1px; background: currentColor; transition: rotate .6s var(--fold); }
 .faq summary::after { rotate: 90deg; }
-.faq [open] summary::before { rotate: 45deg; }
-.faq [open] summary::after { rotate: 135deg; }
-.faq [open] .faq__q { font-style: italic; }
-@media (hover: hover) { .faq summary:hover .faq__q { font-style: italic; } }
+:is(.faq:not(.folds) [open], .is-open) > summary::before { rotate: 45deg; }
+:is(.faq:not(.folds) [open], .is-open) > summary::after { rotate: 135deg; }
+.faq:not(.folds) [open] .faq__q { font-style: italic; }
+/* With src/ui/faq.js: question and answer unfold, and the question fades into its italic. */
+.folds .faq__q { display: grid; }
+.folds .faq__q > span, .folds .faq__q::after { grid-area: 1 / 1; transition: opacity .3s; }
+.folds .faq__q::after { content: attr(data-text); content: attr(data-text) / ''; font-style: italic; opacity: 0; }
+.folds .is-open .faq__q > span { opacity: 0; }
+.folds .is-open .faq__q::after { opacity: 1; }
+@media (hover: hover) {
+  .folds summary:hover .faq__q > span { opacity: 0; }
+  .folds summary:hover .faq__q::after { opacity: 1; }
+}
+.folds .faq__a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .6s var(--fold); }
+.folds .is-open .faq__a { grid-template-rows: 1fr; }
+.folds .faq__a > div { min-height: 0; overflow: hidden; overflow-x: visible; overflow-y: clip; }
+.folds .faq__a .text { animation: none; opacity: 0; translate: 0 -12px; transition: opacity .3s, translate .6s var(--fold); }
+.folds .is-open .faq__a .text { opacity: 1; translate: 0; transition-delay: .12s, 0s; }
 .faq .text { padding: 0 0 calc(40 * var(--u)); font-size: max(20px, 28 * var(--u)); line-height: 1.12; letter-spacing: 0; text-box: normal; max-width: calc(25% + 5px + 30em); margin-left: 0; padding-left: calc(25% + 5px); animation: answer .45s both; }
 @keyframes answer { from { opacity: 0; translate: 0 8px; } }
 .faq footer { margin-top: auto; padding-top: 72px; text-align: center; }
@@ -460,4 +474,5 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .nav__sound { display: none; } /* nothing moves, so nothing sounds */
   .menu, .nav, .faq summary::before, .faq summary::after { transition: none; }
   .faq .text { animation: none; }
+  .folds :is(.faq__q > span, .faq__q, .faq__a, .faq__a .text), .folds .faq__q::after { transition: none; }
 }

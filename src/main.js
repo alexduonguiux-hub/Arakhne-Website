@@ -2,6 +2,7 @@ import { createStage } from './stage/stage.js'
 import { setupMenu } from './ui/menu.js'
 import { setupTester } from './ui/tester.js'
 import { setupGlyphs } from './ui/glyphs.js'
+import { setupFaq } from './ui/faq.js'
 import { setupSound } from './ui/sound.js'
 import { greet } from './ui/gate.js'
 import { createSound } from './stage/sound.js'
@@ -14,6 +15,7 @@ let stage = null
 setupMenu($('#menu'), $('.nav .nav__menu'), () => stage)
 setupTester($('.tester'))
 setupGlyphs($('.glyphs'))
+setupFaq($('.faq'))
 const sound = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSound(`${import.meta.env.BASE_URL}sounds/`)
 if (sound) setupSound($('.nav__sound'), sound)
 
@@ -143,10 +145,19 @@ document.fonts.ready.then(async () => {
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
       opening: root.classList.contains('loading'), ready: () => greet($('.gate'), sound),
     })
-    let queued = 0
-    const refresh = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(stage.resize) }
+    let queued = 0, settled = null
+    const main = $('main'), faq = $('.faq')
+    const refresh = () => {
+      cancelAnimationFrame(queued)
+      queued = requestAnimationFrame(() => {
+        // While a question unfolds the page gets longer, frame by frame, and everything in it stays as it is.
+        const rest = [innerWidth, innerHeight, devicePixelRatio, main.offsetWidth, faq.offsetTop].join()
+        if (rest === settled) stage.stretch()
+        else { settled = rest; stage.resize() }
+      })
+    }
     addEventListener('resize', refresh)
-    new ResizeObserver(refresh).observe($('main'))
+    new ResizeObserver(refresh).observe(main)
     if (import.meta.env.DEV) Object.assign(window, { arakhneStage: stage, arakhneSound: sound }) // for screenshots
     root.dataset.stage = 'ready'
   } catch (error) {

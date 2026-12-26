@@ -19,13 +19,20 @@ attribute vec4 aPosition;
 attribute vec4 aNormal;
 attribute vec4 aInk;
 uniform bool uMarks;
+uniform vec3 uFine;      // marks: their size, how far they are moved over the skin (metres), and a turn
 varying vec4 vStroke;
 void main(){
   int slot = int((uMarks ? aInk.y : aPosition.w) + .5)*2;
   vec4 q = uBones[slot];
-  vec3 p = rot(q, aPosition.xyz*uUnit) + uBones[slot+1].xyz;
-  float nz = rot(q, normalize(aNormal.xyz)).z;
-  float r = uMarks ? aPosition.w*uUnit : 0.;
+  vec3 n = normalize(aNormal.xyz), at = aPosition.xyz*uUnit;
+  if (uMarks && uFine.y > 0.) {
+    vec3 u = normalize(cross(n, abs(n.z) < .8 ? vec3(0., 0., 1.) : vec3(1., 0., 0.)));
+    float way = 6.283*fract(sin(dot(aPosition.xyz, vec3(.0129, .0782, .0377)))*437.585) + uFine.z;
+    at += (cos(way)*u + sin(way)*cross(n, u))*uFine.y;
+  }
+  vec3 p = rot(q, at) + uBones[slot+1].xyz;
+  float nz = rot(q, n).z;
+  float r = uMarks ? aPosition.w*uUnit*uFine.x : 0.;
   gl_Position = place(p, -(p.z + 1.08*r)*4.2);
   float radius = max(uScreen.w, 1.01*r*uObject.z/gl_Position.w);
   float extent = ceil(radius + 1.)*2.;
@@ -286,7 +293,12 @@ export function createRenderer(gl, model, web) {
         gl.depthMask(false)
         gl.uniform1i(spider.u.uMarks, 1)
         bind([[spider.at('aPosition'), marks.p, gl.SHORT], [spider.at('aNormal'), marks.n, gl.BYTE], [spider.at('aInk'), marks.k, gl.UNSIGNED_BYTE]])
-        gl.drawArrays(gl.POINTS, 0, marks.count)
+        // Close to, the marks are smaller and there are more of them, so the shade stays the same.
+        const fine = body.fine ?? 0, far = 1 - 0.42 * fine, more = fine > 0.02 ? Math.sqrt((1 - far * far) / 2) : 0
+        for (const [size, off, turn] of more ? [[far, 0, 0], [more, 0.001, 0], [more, 0.0016, 2.4]] : [[1, 0, 0]]) {
+          gl.uniform3f(spider.u.uFine, size, off, turn)
+          gl.drawArrays(gl.POINTS, 0, marks.count)
+        }
       }
     },
     clear() {

@@ -15,7 +15,7 @@ setupGlyphs($('.glyphs'))
 // Sections in storyboard order. Each holds its picture while it fills the screen.
 const sections = ['.count', '.myth', '.languages', '.specimens', '.tester', '.thread', '.price', '.faq'].map($)
 const title = $('.hero__title'), hero = $('.hero'), glyphs = $('.glyphs'), poster = $('.poster'), price = $('.price')
-const priceLines = [...price.querySelectorAll('.display')]
+const priceLines = [...price.querySelectorAll('.display')], priceRows = [...price.querySelectorAll('li')].map(element => ({ element }))
 let rise = 0, below = 0, posterFrom = 0
 
 // The title in words, so each can take over from its silk when it is finished.
@@ -53,13 +53,19 @@ function measure() {
 
 let shownTone = '', ground = null
 const themeColor = $('meta[name=theme-color]')
-function onFrame({ scroll, tone, title: lift, prices }) {
+function onFrame({ scroll, tone, title: lift, prices, rules }) {
   const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
   poster.style.transform = wait ? `translate3d(0, ${wait.toFixed(2)}px, 0)` : ''
   title.style.transform = lift ? `translate3d(0, ${(-lift * rise).toFixed(2)}px, 0)` : ''
   priceLines.forEach((line, i) => {
     const opacity = prices[i] >= 1 ? '' : prices[i].toFixed(2)
     if (line.style.opacity !== opacity) line.style.opacity = opacity
+  })
+  // The rule under a line is drawn tight before it is written, and its button comes when it is.
+  priceRows.forEach((row, i) => {
+    const drawn = `${+(rules[i] ?? 1).toFixed(3)}`, made = `${+(prices[Math.min(i, prices.length - 1)]).toFixed(2)}`
+    if (row.drawn !== drawn) row.element.style.setProperty('--drawn', (row.drawn = drawn))
+    if (row.made !== made) row.element.style.setProperty('--made', (row.made = made))
   })
   const bg = `rgb(${tone.map(Math.round).join(' ')})`
   if (bg === shownTone) return ground

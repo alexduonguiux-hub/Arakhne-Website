@@ -49,8 +49,8 @@ npm run build
 | 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |
 | 5 → 6 | Tester, glyphs | the web closes |
 | 6 → 7 | Take the thread | comes down in front of the text |
-| 7 → 8 | Pricing | swings down, shoots the prices out of silk, lets herself down past them |
-| 8 → 9 | FAQ | drops out of sight |
+| 7 → 8 | Pricing | the camera dives at her until she fills the screen; her first volley bursts into a web and throws her back; she writes the prices while the camera circles her |
+| 8 → 9 | FAQ | cuts the thread at her tail, crawls down over the prices and out of sight |
 
 The opening plays when someone arrives at the top of the page. It is skipped for deep links and for reduced motion; scrolling, clicking or a key speeds it up.
 

@@ -12,7 +12,7 @@ import { priceStrokes } from './letters.js'
 import { createHang, STARTLE } from './hang.js'
 import { LEGS, bend } from './legs.js'
 import { CYCLE, frame, isNight, layout, tone } from './story.js'
-import { clamp, cos, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
+import { clamp, cos, easeOut, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
 
 const FIT = [0.65, 1.07] // the design gathers the outer web sideways into a near circle
 const NONE = 'a, button, input, select, textarea, label, dialog, summary, [contenteditable]'
@@ -144,7 +144,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const drawing = body.drawing || 0, down = LEGS.map(leg => planted * (leg.j ? 1 : 1 - clamp(drawing * 1.6)))
     if (planted < 1 || drawing > 0.01) {
       const spin = body.spin ?? 1, stand = body.weave * ramp(spin, 0.18, 0.72)
-      pose = limbs.step(dt, clock, { stand, slide: body.slide || 0, restless: body.busy || 0, drawing, startled: fright })
+      pose = limbs.step(dt, clock, { stand, slide: body.slide || 0, restless: body.busy || 0, drawing, flung: body.flung || 0, startled: fright })
       if (web && motion.awake && stand > 0) {
         // Sitting on the web, she keeps hold of it where it moves.
         const k = body.size / web.size, x = (body.x - web.x) / web.size, y = (web.y - body.y) / web.size, [bx, by] = motion.at([x, y])
@@ -200,29 +200,30 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     return { path, dots: Float32Array.from(out) }
   }
 
-  const lens = size => 1.72 * size // focal length the model was drawn for
+  const lens = (size, wide = 1) => 1.72 * wide * size // focal length the model was drawn for; less is a wider lens
 
   function compose(picture, dt, parallax) {
     const { web, body, motion } = picture, main = motion === silk // not the poster's
     const airy = body?.on === 'page' ? 1 - body.planted : 1 // on the page itself nothing tips
-    const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * (body?.on === 'thread' || !web ? 1 : 0.45)),
-      qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * (web ? 0.4 : 1)))
-    const scene = { night: picture.night, web: null, body: null, line: null }
+    const seat = web?.burst ? null : web // not a web that only flies past
+    const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * (body?.on === 'thread' || !seat ? 1 : 0.45)),
+      qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * (seat ? 0.4 : 1)))
+    const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size, picture.wide)
     if (web) {
       model.webOpening(web.spin, open)
       scene.web = { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open, fit: FIT, turn: tilt, motion }
     }
     if (body) {
-      if (web && motion.awake) {
+      if (seat && motion.awake) {
         // She rides whatever the silk under her does.
         const [dx, dy] = motion.at([(body.x - web.x) / web.size, (web.y - body.y) / web.size]), k = web.size * 0.85 * clamp(web.spin * 2 - 1)
         body.x += dx * k; body.y -= dy * k
       }
       if (main) steer(body, dt)
-      const pose = poseFor(body, dt, web, motion, main ? flare : 0)
+      const pose = poseFor(body, dt, seat, motion, main ? flare : 0)
       let { x, y } = body, z = 0
-      const loose = body.thread * (1 - body.weave * (web ? 1 : 0)) * airy
-      if (web && loose < 1) {
+      const loose = body.thread * (1 - body.weave * (seat ? 1 : 0)) * airy
+      if (seat && loose < 1) {
         // On the web she tips with it.
         const r = qrot(tilt, [x - web.x, web.y - y, 0]), w = 1 - r[2] / lens(web.size)
         x = lerp(x, web.x + r[0] / w, 1 - loose); y = lerp(y, web.y - r[1] / w, 1 - loose); z = r[2] * (1 - loose)
@@ -236,8 +237,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       const shift = qrot(turn, pose.offset)
       const tip = model.solve(pose, turn, rotations, translations)
       for (const t of translations) { t[0] += shift[0]; t[1] += shift[1]; t[2] += shift[2] + z / body.size }
-      scene.body = { x, y, size: body.size, focal: lens(body.size), rotations, translations }
-      const w = 1 - ((tip[2] + shift[2]) * body.size) / lens(body.size)
+      if (web?.burst) Object.assign(scene.web, { x, y }) // it comes from her
+      scene.body = { x, y, size: body.size, focal, fine: body.fine, rotations, translations }
+      const w = 1 - ((tip[2] + shift[2]) * body.size) / focal
       scene.tip = { x: x + ((tip[0] + shift[0]) * body.size) / w, y: y - ((tip[1] + shift[1]) * body.size) / w, anchor }
       if (body.thread > 0.5) tail = scene.tip
       scene.line = picture.cut > 0 ? recoil(tail ?? scene.tip, body.size, picture.cut) : threadFrom(scene.tip, body.size, body.thread, swing.lag * 26 * loose, main)
@@ -317,7 +319,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
     // Each price line is set in type as soon as its silk is whole.
     const writing = !menu.on && bill && picture.prices > 0 && picture.prices < bill.end + 1 ? bill : null
-    const ground = onFrame({ scroll: scrollAt, tone: colour, title: picture.title, prices: prices.map((_, n) => (bill ? ramp(picture.prices, bill.done[n], bill.done[n] + 0.45) : 1)) })
+    const ground = onFrame({ scroll: scrollAt, tone: colour, title: picture.title, prices: prices.map((_, n) => (bill ? ramp(picture.prices, bill.done[n], bill.done[n] + 0.45) : 1)), rules: prices.map((_, n) => (bill ? easeOut((picture.prices - bill.making[n][0] + 0.3) / 0.5) : 1)) })
     if (writing && body && !reduced) {
       const middle = writing.middle(picture.prices)
       aim += ((middle == null ? 0 : (middle / view.W - 0.5) * 0.4) - aim) * (1 - exp(-dt * 5))
@@ -326,7 +328,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
     drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, ...ground })
     if (poster.step(dt, { still: reduced })) blank = false
-    webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
+    webNow = picture.web && !picture.web.burst && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
       shown = null

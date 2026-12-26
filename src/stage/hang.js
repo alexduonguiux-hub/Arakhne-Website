@@ -19,6 +19,8 @@ const wrap = u => u - Math.floor(u)
 const STEP = [[0.1, 0.034], [0.12, 0.034], [0.15, 0.036], [-0.2, 0.054]]
 const ROUND = [[0.028, 0], [-0.016, 0.002], [-0.016, 0.008], [0.022, 0.01]]
 const APART = [[0.066, 0.14, -0.03], [0.102, 0.018, -0.03], [0.096, -0.047, -0.03], [0.058, -0.137, -0.02]]
+// Flung out as far as they go, when she drops on something with all eight at once.
+const FLUNG = [[0.12, 0.105, 0.03], [0.17, 0.03, -0.025], [0.165, -0.07, -0.045], [0.1, -0.155, -0.02]]
 
 export function createHang() {
   const feet = LEGS.map(leg => leg.hang.slice()), knee = Array(8).fill(0), curl = Array(8).fill(0)
@@ -27,9 +29,9 @@ export function createHang() {
   /**
    * `stand` goes from the hanging pose to the one on a web; `slide` is the thread let out, m/s
    * (less than nothing when she goes up); `restless` 0–1 is how busy she is, `drawing` 0–1
-   * whether she is pulling silk; `startled` seconds since a fright, or 0.
+   * whether she is pulling silk, `flung` 0–1 whether she throws her legs wide; `startled` seconds since a fright, or 0.
    */
-  function step(dt, clock, { stand, slide, restless, drawing, startled }) {
+  function step(dt, clock, { stand, slide, restless, drawing, flung, startled }) {
     const soft = rate => (fresh ? 1 : 1 - exp(-dt * rate))
     busy += (restless - busy) * soft(9)
     reel += (drawing - reel) * soft(8)
@@ -63,12 +65,19 @@ export function createHang() {
         up += (0.6 + 0.4 * lift) * zeal; fold += 0.85 * lift * zeal
       }
 
+      // ── Dropping on something: all legs wide, trembling a little with the speed.
+      if (flung > 0.002) {
+        const [x, y, z] = FLUNG[j], shake = 0.004 * sin(clock * 31 + i * 1.7)
+        out[0] = lerp(out[0], s * (x + 0.012 * sin(clock * 5 + i * 2.1)), flung); out[1] = lerp(out[1], y + 0.012 * sin(clock * 4.3 + i * 1.3) + shake, flung); out[2] = lerp(out[2], z + shake, flung)
+        up = lerp(up, 0.55, flung); fold *= 1 - flung
+      }
+
       if (!j) {
         // ── On the thread: one hind foot holds while the other lets go and reaches for the next length.
         if (hold > 0.002) {
           const u = wrap(hand + (s > 0 ? 0 : 0.5)), low = SPINNERET + 0.026, free = u < 0.62 ? 0 : (u - 0.62) / 0.38, off = sin(PI * free)
           const y = u < 0.62 ? lerp(low, low + STROKE, u / 0.62) : lerp(low + STROKE, low, smooth(free))
-          const w = hold * (1 - stand)
+          const w = hold * (1 - stand) * (1 - flung)
           out[0] = lerp(out[0], s * (0.0015 + 0.044 * off), w); out[1] = lerp(out[1], y, w); out[2] = lerp(out[2], 0.016 * off, w)
           up += 0.35 * off * w; fold += 0.6 * off * w
         }

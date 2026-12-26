@@ -1,4 +1,4 @@
-import { atan2, clamp, cos, exp, glide, lerp, max, min, ramp, smooth, sin, PI } from './math.js'
+import { atan2, clamp, cos, easeOut, exp, glide, lerp, max, min, ramp, smooth, sin, PI } from './math.js'
 
 // The storyboard. Positions are the ones in the 1512 × 982 Figma frames: `x` from the
 // centre line, scale in pixels per metre of model. Each beat is a still from the design;
@@ -134,7 +134,28 @@ const arrive = (body, L, t) => {
   return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), lean: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5), busy: 0.8 * (1 - ramp(t, 0.55, 1)) })
 }
 
-// She swings down among the price lines and shoots them out of silk. Then she takes hold of the
+// Into the prices the camera dives under her: she turns and drops straight at the lens, legs
+// flung wide. The first volley of silk throws her back out of the close-up, and while she
+// writes the camera goes once round her. `close` is how near she is; below nought she has
+// been thrown a little too far.
+const DIVE = 0.42, VOLLEY = 0.08, NEAREST = 3.1
+function plunge(L, t, now, stay) {
+  const { begin, end } = L.bill, since = now - begin + VOLLEY
+  const near = max(glide(clamp((t - 0.02) / DIVE)), stay ? smooth(clamp(now / 0.55)) : 0)
+  const kick = since < 0 ? 1 : exp(-3 * since) * cos(4.7 * since), close = near * kick, round = 2 * PI * clamp((now - begin) / (end - begin))
+  return {
+    close: max(0, close),
+    size: close > 0 ? 1 / lerp(1, 1 / NEAREST, close) : 1 + 0.9 * close,
+    yaw: close * (0.5 - 1.7 * sin(PI * near)) + 0.45 * sin(round),
+    pitch: -0.85 * Math.sign(close) * Math.abs(close) ** 0.8 + 0.16 * (cos(round) - 1),
+    wide: lerp(1, 0.27, max(0, close)), // the lens
+    // The silk of the first volley: a whole web flies open behind her and is gone. Not on the way back.
+    web: since > 0 && since < 0.95 ? { x: L.W / 2, y: 0.5 * L.H, size: L.nightWeb.size * lerp(0.9, 1.25, since), spin: easeOut(since / 0.5), alpha: 0.85 * (1 - ramp(since, 0.25, 0.9)) * ramp(t, 0.12, 0.3), burst: true } : null,
+    swing: since > 0 ? 0.3 * exp(-1.6 * since) * sin(4.6 * since) : 0,
+  }
+}
+
+// She shoots the price lines out of silk. Then she takes hold of the
 // page, cuts the thread at her tail and crawls down over the lines: to the bottom of the screen
 // (`out` = 0), or right off it (1). The scroll starts it; from there it runs on its own clock, in seconds.
 const LAND = 0.12, CUT = 0.62, GO = 0.86, OVER = 2.1 // after the last line is written
@@ -146,18 +167,19 @@ function priced(L, t, out = 0, rate = 1) {
   if (s > 1.98) return { prices: now }
   const a = hang(L.threadBody), y0 = lerp(a.y, 0.47 * L.H, glide(clamp(t / 0.8))), planted = ramp(after, LAND, LAND + 0.34), cut = after - CUT
   const path = u => [-0.05 * a.size * sin(PI * clamp(u)) ** 2, lerp(y0, L.priceBody.y, min(u, 1)) + 0.24 * a.size * max(0, u - 1)]
+  const view = plunge(L, t, now, stay), free = 1 - planted
   const [x, y] = path(s), p = path(s - 0.02), n = path(s + 0.02), slack = cut > 0 ? 0.007 * a.size * sin(cut * 17) * exp(-cut * 6) : 0
   return {
-    prices: now, cut,
-    body: hang({ ...a, x: a.x + x, y: y + slack }, {
+    prices: now, cut, web: view.web,
+    body: hang({ ...a, x: a.x + x, y: lerp(y, 0.5 * L.H, view.close * free) + slack, size: a.size * lerp(1, view.size, free) }, {
       on: planted > 0 ? 'page' : 'thread', planted, thread: cut > 0 ? 0 : 1, turn: atan2(n[0] - p[0], n[1] - p[1]) * ramp(s, 0, 0.06) + PI * flip,
       phase: (2 * (y0 - a.y)) / (L.priceBody.y - a.y), spin: clamp((now - begin) / (end - begin)), weave: ramp(now, begin - 0.35, begin - 0.05) * (1 - ramp(now, end - 0.3, end + 0.3)),
       // Her hind legs see to the cut.
       snip: ramp(after, 0.2, 0.4) * (1 - ramp(cut, 0, 0.2)),
       busy: ramp(t, 0.02, 0.25) * (1 - ramp(after, 0.1, 0.5)),
-      lean: 0.4 * sin(PI * clamp(t)) * cos(t * 9) + 0.34 * sin(now * 4.2) * exp(-now * 1.1),
+      lean: 0.2 * sin(PI * clamp(t)) * cos(t * 9) + view.swing, flung: ramp(view.close, 0.2, 0.75) * free, fine: view.close * free,
     }),
-    yaw: 0.9 * sin(PI * smooth(t)) * (1 - planted),
+    yaw: view.yaw * free, pitch: view.pitch * free, wide: lerp(1, view.wide, free),
   }
 }
 
@@ -203,7 +225,7 @@ const transitions = [
 /** The picture for beat `i`, `t` of the way to the next one (or resting at `q`). */
 export function frame(L, i, t, q) {
   const s = t > 0 ? transitions[i](L, t) : rest(L, i, q)
-  return { web: null, body: null, opacity: 1, yaw: 0, pitch: 0, title: i > 0 ? 1 : 0, prices: i < 8 ? 0 : 99, cut: 0, ...s }
+  return { web: null, body: null, opacity: 1, yaw: 0, pitch: 0, wide: 1, title: i > 0 ? 1 : 0, prices: i < 8 ? 0 : 99, cut: 0, ...s }
 }
 
 /** Page colour for beat `i`: it turns once she is under way, never half-way for long. */

@@ -337,7 +337,10 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 
 /* 12 */
 .price { min-height: 100svh; display: flex; flex-direction: column; padding: calc(87 * var(--u)) var(--pad) 24px; }
-.price li { display: flex; align-items: flex-end; gap: 16px; padding: calc(24 * var(--u)) 0; border-bottom: 1px solid; }
+.price li { display: flex; align-items: flex-end; gap: 16px; padding: calc(24 * var(--u)) 0; border-bottom: 1px solid transparent; }
+/* --drawn and --made: how far she is with the line (src/main.js). */
+.price li:not(.note) { background: linear-gradient(currentColor 0 0) 50% 100% / calc(100% * var(--drawn, 1)) 1px no-repeat border-box; }
+.price li .btn, .price .note .text { opacity: var(--made, 1); }
 .price .display { font-weight: 400; font-feature-settings: 'rclt' 0, 'case', 'zero', 'liga' 0, 'calt' 0; }
 .price .end { justify-content: flex-end; }
 .price .note { flex-direction: column; align-items: center; gap: calc(42 * var(--u)); border: 0; }

@@ -60,7 +60,7 @@ export function createMenu({ renderer, canvas, hang }) {
       if (script) renderer.setScript('menu', script.threads(clamp(size / 100, 0.9, 1.3)))
       else links.forEach(a => a.classList.add('spun'))
     },
-    /** Closes the menu. With `go` the words and she fade first, `go` moves the page, and the dark lifts from there. */
+    /** Closes the menu. With `go` the words and she fade first; then `go` sets the page moving, and the dark lifts from it. */
     close(go) {
       if (state !== 'open') return end()
       after = go; full = dark || 1

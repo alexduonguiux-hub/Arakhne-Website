@@ -573,8 +573,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
       menu.open(dialog, shown, view)
       step(0) // the canvas has just moved in the page
     },
-    /** With `go` (which moves the page) the dark lifts on the new place. */
-    closeMenu(go) { menu.close(go && (() => { go(); scrollAt = colour = null })) },
+    /** With `go` the page sets out for somewhere else as the dark lifts. */
+    closeMenu: go => menu.close(go),
     menuClosed: menu.end,
     /** The menu was opened without her part in it; it still has its cobwebs. */
     menuShown() { drapes.layout(view.soft, drapes.nav) },

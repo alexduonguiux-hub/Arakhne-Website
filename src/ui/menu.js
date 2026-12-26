@@ -23,16 +23,10 @@ export function setupMenu(dialog, opener, stage) {
     const link = e.target.closest('a[href^="#"]')
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return
     const target = document.querySelector(link.hash)
-    // The buttons that are always there take the page along: the floating one, the mark and “Buy now”.
-    if (link.closest('.jump, .nav')) { e.preventDefault(); return glide(target, () => history.pushState(null, '', link.hash)) }
-    const far = Math.abs(target.getBoundingClientRect().top) > innerHeight * 3
-    if (!far && !dialog.open) return
-    // A long way off, cut there: gliding would flash through every scene on the way.
+    // The menu takes the page along, and so do the buttons that are always there: the floating one, the mark and “Buy now”.
+    if (!dialog.open && !link.closest('.jump, .nav')) return
     e.preventDefault()
-    const go = () => {
-      target.scrollIntoView({ behavior: 'instant' })
-      history.pushState(null, '', link.hash)
-    }
+    const go = () => glide(target, () => history.pushState(null, '', link.hash))
     if (dialog.open) leave(go)
     else go()
   })

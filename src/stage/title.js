@@ -7,7 +7,7 @@ import { weave } from './weave.js'
 // The hero title, drawn round in silk and a part of her web: its letters lie in the plane of the web,
 // and the web is woven round them (weave.js). Whatever pulls at the web pulls at the title.
 const FOREVER = 1e9
-const FAINT = 0.52 // how strong the threads between the letters and the web are, next to those of the web
+const FAINT = 0.28 // how strong the threads between the letters and the web are, next to those of the web
 const GRID = [30, 16], NEAR = 0.05 // the title moves as the web does about these points, within so many metres
 
 /** `full`: whether the letters fill in with ink once they have been drawn, or stay open. */

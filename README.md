@@ -51,8 +51,8 @@ Every push to the default branch is built and put on GitHub Pages by `.github/wo
 | – | Opening | swings down and shoots the hero title out of silk, contour by contour; each word fills in with ink once it is whole |
 | 0 | Hero | when the title is whole the camera moves round her in one slow arc and her web opens under her, tied to the letters; she takes hold of it, cuts the thread at her tail and strolls about on it |
 | 0 → 1 | Hero | crawls down across the title, which climbs with the web it is part of, and off to the lower left |
-| 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame; the numbers are pushed in from both sides, line after line |
-| 2 → 3 | Myth | the web gathers, she comes down on a new thread |
+| 1 → 2 | 1,448 glyphs | the page carries the title and its web off, and she walks out after them; the numbers are pushed in from both sides, line after line, with no web behind them, and she comes down on a new thread in the corner they leave free |
+| 2 → 3 | Myth | on the same thread she swings over to the middle in one long arc, and comes closer |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |
 | 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |
 | 5 → 6 | Tester | the web closes |
@@ -98,4 +98,4 @@ After a new version of the fonts (both need `pip install fonttools brotli uharfb
 python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2 folder-of-static-otfs
 ```
 
-The folder holds `ZenArakhne-Regular.otf`, `-Medium`, `-Bold` and their italics; the glyph viewer shows their nodes and handles.
+It prints how many glyphs, ligatures, contextual alternatives and characters the font has, for the numbers in `index.html`. The folder holds `ZenArakhne-Regular.otf`, `-Medium`, `-Bold` and their italics; the glyph viewer shows their nodes and handles.

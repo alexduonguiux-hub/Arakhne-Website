@@ -324,7 +324,6 @@ export function createRenderer(gl, model, web) {
       gl.disable(gl.DEPTH_TEST)
       gl.disable(gl.CULL_FACE)
       gl.enable(gl.BLEND)
-      drawWeb(scene.behind)
       drawWeb(scene.web)
       drawText(scene.title)
       drawText(scene.script)

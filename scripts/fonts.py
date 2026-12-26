@@ -29,19 +29,24 @@ f.save(out / 'ZenDS-label.woff2')
 # Character groups for the glyph overview, read from the font itself.
 f = TTFont(upright)
 cmap = f.getBestCmap()
-groups = {k: [] for k in ('Uppercase', 'Lowercase', 'Figures', 'Punctuation & symbols')}
-accented = {'Uppercase': [], 'Lowercase': []}
+groups = {k: [] for k in ('Uppercase', 'Lowercase', 'Accented uppercase', 'Accented lowercase', 'Extended uppercase', 'Extended lowercase', 'Modifier letters', 'Figures', 'Currency', 'Punctuation & symbols')}
+late = {'\ua7cb': ('Lu', 'LATIN CAPITAL LETTER RAMS HORN'), '\u20c0': ('Sc', 'SOM SIGN')} # younger than the Unicode data of some Pythons
+kind_of = lambda ch: late[ch][0] if ch in late else unicodedata.category(ch)
+name_of = lambda ch: late[ch][1] if ch in late else unicodedata.name(ch, '')
 for cp in sorted(cmap):
-    ch = chr(cp); cat = unicodedata.category(ch)
-    if cat[0] in 'ZC' or cat in ('Mn', 'Sk', 'Lm'): continue
-    if cat in ('Lu', 'Ll', 'Lo'):
-        kind = 'Uppercase' if cat == 'Lu' else 'Lowercase'
-        (groups[kind] if cp < 0x80 else accented[kind]).append(ch)
+    ch = chr(cp); cat = kind_of(ch)
+    if cat[0] in 'ZC' or cat in ('Mn', 'Sk'): continue
+    if cat in ('Lu', 'Lt', 'Ll', 'Lo'):
+        # A letter with a mark comes apart into the two; what does not is a letter of its own.
+        kind = 'Uppercase' if cat in ('Lu', 'Lt') else 'Lowercase'
+        groups[kind if cp < 0x80 else ('Accented ' if len(unicodedata.normalize('NFD', ch)) > 1 else 'Extended ') + kind.lower()].append(ch)
+    elif cat == 'Lm': groups['Modifier letters'].append(ch)
     elif cat[0] == 'N': groups['Figures'].append(ch)
+    elif cat == 'Sc': groups['Currency'].append(ch)
     else: groups['Punctuation & symbols'].append(ch)
 
-# Ligatures and contextual alternates are glyph swaps in this font, so shape every
-# letter pair and keep the ones a feature changes.
+# Shape every letter pair: some are set as one glyph, a ligature, in others the letters
+# take the forms they have next to each other.
 from io import BytesIO
 from string import ascii_lowercase, ascii_uppercase
 import uharfbuzz as hb
@@ -52,14 +57,29 @@ def shape(text, **features):
     hb.shape(font, buf, {'rclt': 0, **features})
     return [g.codepoint for g in buf.glyph_infos]
 pairs = [a + b for case in (ascii_uppercase, ascii_lowercase) for a in case for b in case]
-ligatures = [p for p in pairs if shape(p, liga=1, calt=0) != shape(p, liga=0, calt=0)]
+ligatures = [p for p in pairs if len(shape(p)) == 1]
 alternates = [p for p in pairs if p not in ligatures and shape(p) != shape(p, liga=0, calt=0)]
-groups_out = [
-    ['Uppercase', groups['Uppercase']], ['Lowercase', groups['Lowercase']], ['Ligatures', ligatures],
-    ['Contextual alternates', alternates],
-    ['Figures', groups['Figures']], ['Accented uppercase', accented['Uppercase']],
-    ['Accented lowercase', accented['Lowercase']], ['Punctuation & symbols', groups['Punctuation & symbols']],
-]
+kinds = list(groups.items())
+groups_out = [list(g) for g in (*kinds[:2], ('Ligatures', ligatures), ('Contextual pairs', alternates), *kinds[7:9], *kinds[2:7], kinds[9])]
+
+# The figures of the page: every glyph, the ligatures, and the forms that letters take on beside
+# others, which are all that the lookups of the contextual feature can put in.
+def swapped(indices, seen):
+    """The glyphs these lookups can put in for a single other one, by themselves or through the ones they call."""
+    out = set()
+    for i in set(indices) - seen:
+        seen.add(i)
+        for table in f['GSUB'].table.LookupList.Lookup[i].SubTable:
+            table = getattr(table, 'ExtSubTable', table)
+            if table.LookupType == 1: out |= set(table.mapping.values())
+            elif table.LookupType in (5, 6): out |= swapped(called(table), seen)
+    return out
+def called(node):
+    if isinstance(node, list): return [i for item in node for i in called(item)]
+    if not hasattr(node, '__dict__'): return []
+    return ([node.LookupListIndex] if hasattr(node, 'LookupListIndex') else []) + [i for value in vars(node).values() for i in called(value)]
+calt = [i for r in f['GSUB'].table.FeatureList.FeatureRecord if r.FeatureTag == 'calt' for i in r.Feature.LookupListIndex]
+print(f"{len(f.getGlyphOrder()):,} glyphs, {len(ligatures)} ligatures, {len(swapped(calt, set()))} contextual alternatives, {len(cmap)} characters")
 glyf = f['glyf']
 top = lambda ch: glyf[cmap[ord(ch)]].yMax
 metrics = {
@@ -67,7 +87,7 @@ metrics = {
     'Ascender': top('l'), 'Cap height': f['OS/2'].sCapHeight, 'X-height': f['OS/2'].sxHeight, 'Baseline': 0,
     'Descender': glyf[cmap[ord('p')]].yMin,
 }
-names = {ch: unicodedata.name(ch, '') for _, chars in groups_out for ch in chars if len(ch) == 1}
+names = {ch: name_of(ch) for _, chars in groups_out for ch in chars if len(ch) == 1}
 (root / 'src/data').mkdir(parents=True, exist_ok=True)
 (root / 'src/data/glyphs.json').write_text(json.dumps({'metrics': metrics, 'names': names, 'groups': groups_out}, ensure_ascii=False))
 print([(k, len(v)) for k, v in groups_out], metrics)

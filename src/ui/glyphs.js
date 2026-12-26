@@ -2,7 +2,8 @@ import { metrics, names, groups } from '../data/glyphs.json'
 import { createOutline } from './outline.js'
 
 const lines = ['Ascender', 'Cap height', 'X-height', 'Baseline', 'Descender']
-const title = glyph => [...glyph].map(c => names[c] || '').join(' + ') + ([...glyph].length > 1 ? ' ligature' : '')
+const pairs = new Set(groups.find(([group]) => group === 'Contextual pairs')[1])
+const title = glyph => [...glyph].map(c => names[c] || '').join(' + ') + (pairs.has(glyph) ? ' contextual pair' : [...glyph].length > 1 ? ' ligature' : '')
 const code = glyph => [...glyph].map(c => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`).join(' ')
 
 /** Puts text on the clipboard, the old way where a page in a frame may not use the new one. */

@@ -183,6 +183,7 @@ html { touch-action: pan-y pinch-zoom; }
 
 /* Old cobwebs over the headlines (src/stage/drapes.js) */
 .cobweb { position: absolute; pointer-events: none; }
+main .cobweb { opacity: .7; }
 .loading .cobweb { visibility: visible; }
 .languages h2, .specimens__set .display { position: relative; }
 

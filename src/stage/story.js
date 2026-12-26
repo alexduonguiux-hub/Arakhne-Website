@@ -13,6 +13,8 @@ const tones = [CREAM, CREAM, MINT, CREAM, NIGHT, CREAM, CREAM, MINT, MINT, CREAM
 export const CYCLE = 0.257 // metres of thread to one unit of `phase`
 const BIG = 1.035 // on the dark web she is drawn a touch larger than the silk
 const deg = PI / 180
+// How strong her web is behind each part of the page. It is there to be felt; the text is there to be read.
+const FAINT = { hero: 0.44, night: 0.56, specimens: 0.3, viewer: 0.22, wide: 0.3, prices: 0.22, questions: 0.12 }
 const between = (a, b, t) => {
   const out = {}
   for (const k in a) out[k] = lerp(a[k], b[k], t)
@@ -34,12 +36,13 @@ export function layout({ W, H, u, portrait, heroTop, rise, titleBox, held, marks
   // Her web hangs down over the title, and is a little larger than that on every side.
   const heroBody = hang(heroTop - (portrait ? 70 : 88) * k, 1513), high = heroTop - heroBody.y + titleBox.height
   const plate = { x: heroBody.x, y: heroBody.y, size: max((0.62 * titleBox.width) / 0.365, (high + (portrait ? 0.2 : 0.3) * H) / 0.37) }
-  const nightWeb = web(0, 0.508, 3193 * near, 1), specimenWeb = web(portrait ? 0 : 20, 0.555, 2889 * near, 0.5)
-  const wideWeb = web(0, 0.508, 3193 * near, 0.52)
+  const nightWeb = web(0, 0.508, 3193 * near, FAINT.night), specimenWeb = web(portrait ? 0 : 20, 0.555, 2889 * near, FAINT.specimens)
+  const wideWeb = web(0, 0.508, 3193 * near, FAINT.wide)
   return {
     W, H, k, rise, plate, heroBody, sway: portrait ? 0.5 : 1, nightWeb, specimenWeb, wideWeb,
     above: -0.2 * 2018 * k, // out of sight over the top edge
-    countWeb: web(portrait ? 0 : 18.6, 0.55, 2645 * near, 0.42),
+    // Next to the numbers, in the corner they leave free; on a tall screen between them.
+    countBody: portrait ? hang(0.44 * H, 1560) : { ...hang(0.27 * H, 1420), x: 0.815 * W },
     mythBody: hang(portrait ? 0.32 * H : 0.3305 * H, 2018 * hung),
     menuBody: { ...hang(portrait ? 0.3 * H : 0.4 * H, portrait ? 1650 : 1900), x: W * (portrait ? 0.76 : 0.74) }, // when the menu finds her away
     round: min(0.2, (0.21 * W) / (1513 * k)) * ((1513 * k) / plate.size), // how far she strolls to either side in the hero
@@ -91,7 +94,7 @@ const SPAN = [0.73, 0.8] // how wide and how high the whole web is, in its metre
 function strung(W, H, { frame: { left, top, width, height }, view }) {
   const beside = view.right < 0.9 * W // the sheet is next to it, not below
   return {
-    x: left + width / 2, y: top + height / 2, size: 1.5 * min(width / SPAN[0], height / SPAN[1]), alpha: 0.32, spin: clamp((H - top) / (0.95 * height)),
+    x: left + width / 2, y: top + height / 2, size: 1.5 * min(width / SPAN[0], height / SPAN[1]), alpha: FAINT.viewer, spin: clamp((H - top) / (0.95 * height)),
     clip: [-W, beside ? -H : view.top, beside ? view.right + 14 : 2 * W, beside ? 2 * H : view.bottom], soft: beside ? 90 : 26,
   }
 }
@@ -136,8 +139,18 @@ function emerge(L, t) {
 }
 
 // ── What the picture does while a beat is held.
-const count = (L, q) => ({ ...L.countWeb, size: L.countWeb.size * (1 + 0.1 * q), y: L.countWeb.y - 0.03 * L.H * q, spin: 1 })
+const count = (L, q) => ({ ...L.countBody, size: L.countBody.size * (1 + 0.05 * q), y: L.countBody.y + 0.05 * L.H * q })
 const myth = (L, q) => hang({ ...L.mythBody, y: L.mythBody.y + 0.07 * L.H * q, size: L.mythBody.size * (1 + 0.06 * q) }, { phase: 0.18 * q })
+/** Let down on her thread to where `body` is, as far as `goal` says and no faster than she can. */
+function lowered(L, body, goal = 1) {
+  const d = L.follow('drop', goal, 1.25), e = 1 - (1 - d) ** 1.9, y = lerp(L.above, body.y, e)
+  return d < 0.01 ? null : hang({ ...body, y }, { phase: (y - L.mythBody.y) / (CYCLE * L.mythBody.size), swung: (body.swung ?? 0) + 0.3 * (1 - d) ** 1.2 * cos(d * 8.5), busy: 0.8 * (1 - ramp(d, 0.55, 1)) * max(L.going, 0.6) })
+}
+// From the numbers to the story she swings across in one long arc, past the middle and back, and comes closer.
+function swinging(L, t) {
+  const e = glide(t), a = count(L, 1), b = L.mythBody, over = (1 - t) ** 1.5 * cos(5.6 * t)
+  return { x: b.x + (a.x - b.x) * over, y: lerp(a.y, b.y, e) + 0.17 * L.H * sin(PI * t) ** 2, size: a.size * (b.size / a.size) ** e, swung: 0.34 * sin(7.2 * t) * (1 - t) ** 1.2 }
+}
 const dark = (L, q) => ({ ...L.nightWeb, size: L.nightWeb.size * (1 + 0.09 * q), y: L.nightWeb.y - 0.03 * L.H * q, spin: 1 })
 const pale = (L, q) => ({ ...L.specimenWeb, size: L.specimenWeb.size * (1 + 0.07 * q), y: L.specimenWeb.y - 0.05 * L.H * q, spin: 1 })
 
@@ -145,8 +158,8 @@ function rest(L, i, q) {
   switch (i) {
     case 0: return hero(L, 0)
     case 1: return hero(L, 1)
-    case 2: { const { body } = hero(L, 1, L.gap); return { web: count(L, q), body: body && { ...body, ground: L.plate }, yaw: 0.16 * q } }
-    case 3: return { body: myth(L, q), yaw: 0.5 * sin(PI * q) }
+    case 2: { const { body } = numbers(L, L.gap, q); return { body, yaw: 0.16 * q } }
+    case 3: settled(L); return { body: lowered(L, myth(L, q)), yaw: 0.5 * sin(PI * q) }
     case 4: { const web = dark(L, q); return { web, body: night(L, web, 0), opacity: 0.5, yaw: 0.22 * sin(PI * 2 * q), pitch: 0.1 * q } }
     case 5: { const web = pale(L, q); return { web, body: night(L, web, 1), yaw: 0.14 * q } }
     case 6: return framed(L)
@@ -184,8 +197,8 @@ function stroll(L, away) {
 function hero(L, t, gone = 0) {
   const { b, turned, near, hold, planted, cut, spin, snip, flung } = burst(L, t), e = glide(t), p = L.plate, climbed = 0.78 * t + 0.22 * t * t
   const plate = { x: p.x + 0.02 * L.W * turned * (1 - e), y: p.y - climbed * L.rise - gone, size: p.size * (1 + 0.03 * near) }
-  const web = b > 0.3 ? { ...plate, spin, hold, alpha: 0.82 } : null
-  const { s, flip } = L.walk('hero', gone ? 1 + clamp(gone / (0.55 * L.H)) : glide(clamp((t - 0.06) / 0.94)), 0.34), path = heroWalk(L, plate, s, flip)
+  const web = b > 0.3 ? { ...plate, spin, hold, alpha: FAINT.hero } : null
+  const { s, flip } = L.walk('hero', gone ? 1 + clamp(gone / (0.55 * L.H)) : glide(clamp((t - 0.06) / 0.94)), gone ? 0.62 : 0.34), path = heroWalk(L, plate, s, flip)
   const round = stroll(L, s), still = 1 - ramp(s, 0, 0.35)
   return {
     web, plate, tied: ramp(b, 0, 0.9), title: climbed, cut,
@@ -198,11 +211,15 @@ function hero(L, t, gone = 0) {
   }
 }
 
-// She swings down from above on a fresh thread, turning as she comes.
-const arrive = (body, L, t) => {
-  const e = 1 - (1 - t) ** 1.9
-  return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), swung: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5), busy: 0.8 * (1 - ramp(t, 0.55, 1)) * L.going })
+// The page has carried the title off by `gone`. When she has walked out of the picture after it, she
+// comes down again on a fresh thread, to hang next to the numbers. They have no web behind them.
+function numbers(L, gone, q = 0, goal = 1) {
+  const before = hero(L, 1, gone), { plate } = before, far = b => max(-b.x, -b.y) > 0.2 * b.size
+  const body = before.body && !far(before.body) ? before.body : null, down = lowered(L, count(L, q), body ? 0 : goal)
+  return { before, body: down ?? (body && { ...body, ground: plate }), cut: down ? 0 : before.cut }
 }
+// Opened further down the page, she hangs there already.
+const settled = L => { if (L.at('drop') == null) L.start('drop', 1) }
 
 // Into the prices the camera comes down close to her as she crawls. The first volley of silk
 // throws it back out, and while she writes, never leaving the web, it goes once round her.
@@ -231,7 +248,7 @@ function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
   const now = L.follow('bill', stay ? end + OVER : 0, stay ? rate : 2)
   const view = plunge(L, t, now, stay), b = L.wideWeb, asked = clamp(q - 1), done = now > end
   const opacity = lerp(1, 0.5, asked) // behind the questions, which are to be read
-  const web = { x: b.x, y: b.y - 0.03 * L.H * q, size: b.size * (1 + 0.05 * q), alpha: lerp(lerp(b.alpha, 0.38, ramp(t, 0.3, 0.9)), 0.2, asked) / opacity, spin: L.follow('laid', 1, 1.6) }
+  const web = { x: b.x, y: b.y - 0.03 * L.H * q, size: b.size * (1 + 0.05 * q), alpha: lerp(lerp(b.alpha, FAINT.prices, ramp(t, 0.3, 0.9)), FAINT.questions, asked) / opacity, spin: L.follow('laid', 1, 1.6) }
   const goal = lerp(MIDWAY, 1, 0.2 * ramp(t, 0, 0.3) + (stay ? 0.8 * clamp((now - 0.3) / (end - 0.3)) : 0)) + (done ? out : 0)
   const body = (done && L.at('slant') > 1.98 ? visit(L, web, last) : null) ?? crawling(L, web, goal, 0.5 * rate)
   if (body) {
@@ -248,23 +265,20 @@ function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
 
 const transitions = [
   hero,
-  // 2 → 3: the page carries the title and its web off, and she walks out of frame; the next web comes up from below.
+  // 2 → 3: the page carries the title and its web off, she walks out of frame, and comes back on a thread.
   (L, t) => {
-    const e = glide(t), web = count(L, 0), before = hero(L, 1, t * L.gap)
-    return { ...before, web: { ...before.web, alpha: 0.82 * (1 - ramp(t, 0.3, 0.85)) }, behind: { ...web, y: web.y + 0.5 * L.H * (1 - e), alpha: web.alpha * ramp(t, 0.15, 0.75) }, title: 1, yaw: before.yaw * (1 - e), pitch: before.pitch * (1 - e) }
+    const e = glide(t), { before, body, cut } = numbers(L, t * L.gap, 0, ramp(t, 0.5, 0.92))
+    return { ...before, body, cut, web: before.web && { ...before.web, alpha: FAINT.hero * (1 - ramp(t, 0.3, 0.75)) }, title: 1, yaw: before.yaw * (1 - e), pitch: before.pitch * (1 - e) }
   },
-  // 3 → 4: the web gathers to its hub as she swings down in front of it.
-  (L, t) => ({
-    web: t > 0.72 ? null : { ...count(L, 1), spin: 1 - ramp(t, 0, 0.7) },
-    body: t < 0.06 ? null : arrive(L.mythBody, L, (t - 0.06) / 0.94), yaw: 0.16 * (1 - t) + 0.7 * sin(PI * t),
-  }),
+  // 3 → 4: on the same thread she swings over to the story.
+  (L, t) => { settled(L); return { body: lowered(L, swinging(L, t)), yaw: 0.16 * (1 - t) + 0.7 * sin(PI * t) } },
   // 4 → 5: "ever since, she has continued to weave" — push in while the web bursts open.
   (L, t) => {
     const e = glide(clamp(t / 0.95)), a = myth(L, 1), b = L.nightWeb
     const at = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), size: lerp(a.size, b.size, e) }
     const spin = clamp((t - 0.08) / 0.82)
     return {
-      web: { ...at, alpha: 1, spin },
+      web: { ...at, alpha: b.alpha, spin },
       body: hang({ ...at, size: at.size * lerp(1, BIG, e) }, { phase: 0.18 * (1 - t), weave: ramp(t, 0.02, 0.14), spin }),
       yaw: -0.5 * sin(PI * e), pitch: 0.24 * sin(PI * e), opacity: lerp(1, 0.5, ramp(t, 0.5, 0.95)),
     }
@@ -274,7 +288,7 @@ const transitions = [
     const e = glide(t), web = { ...between(dark(L, 1), pale(L, 0), e), spin: 1 }
     return { web, opacity: lerp(0.5, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body: night(L, web, clamp(t / 0.84)) }
   },
-  (L, t) => ({ web: { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9), alpha: 0.5 * (1 - ramp(t, 0.55, 0.95)) }, yaw: 0.14 * (1 - t) }),
+  (L, t) => ({ web: { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9), alpha: FAINT.specimens * (1 - ramp(t, 0.55, 0.95)) }, yaw: 0.14 * (1 - t) }),
   (L, t) => { L.start('bill', 0); L.start('laid', 1); return emerge(L, t) },
   (L, t) => priced(L, t),
   // 9 → 10: she crawls on, off the bottom of the screen; the web stays under the questions.

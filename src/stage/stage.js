@@ -219,7 +219,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size)
     const spun = (web, motion) => web && { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open: model.webOpening(web.spin, new Float32Array(header.groups)), fit: FIT, turn: tilt, motion, clip: web.clip, soft: web.soft, laid: 0 }
     scene.web = spun(web, motion)
-    scene.behind = spun(picture.behind)
     if (picture.plate && title.on) {
       // Part of the web, as soon as there is one.
       const { x, y, size } = picture.plate, on = { x, y, size, focal: lens(size), turn: qmix([0, 0, 0, 1], tilt, picture.tied) }

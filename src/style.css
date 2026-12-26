@@ -453,7 +453,8 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 }
 
 @media (max-aspect-ratio: 17/20) {
-  .myth__text { width: calc(100% - 2 * var(--pad)); left: var(--pad); margin: 0; bottom: 32px; }
+  .myth { height: 145svh; }
+  .myth__text { width: calc(100% - 2 * var(--pad)); left: var(--pad); margin: 0; bottom: auto; top: 60%; translate: 0 -50%; } /* in the middle, under the spider */
   .hero__title { bottom: 32px; }
   .count p { top: 76px; font-size: 12.4vw; }
   .count .count__end { bottom: 32px; }

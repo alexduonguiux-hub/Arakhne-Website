@@ -11,7 +11,6 @@ const CREAM = [237, 235, 230], MINT = [194, 222, 218], NIGHT = [18, 18, 18]
 const tones = [CREAM, CREAM, MINT, CREAM, NIGHT, CREAM, CREAM, MINT, MINT, CREAM]
 
 export const CYCLE = 0.257 // metres of thread to one unit of `phase`
-const BIG = 1.035 // on the dark web she is drawn a touch larger than the silk
 const deg = PI / 180
 // How strong her web is behind each part of the page. It is there to be felt; the text is there to be read.
 const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.1, questions: 0.05 }
@@ -32,12 +31,14 @@ const bezier = (a, b, c, d, t) => {
 export function layout({ W, H, u, portrait, heroTop, rise, titleBox, held, marks }) {
   const k = portrait ? Math.min(W / 580, H / 1000) : u
   const near = portrait ? 0.72 : 1 // close-ups are pulled back on narrow screens
-  const hung = portrait ? 0.9 : 1
+  // On a narrow screen there is only one column, and she would sit on all of it. She is smaller there, as
+  // far back as the text needs to be read; only in the dark, with the story read, does she come close.
+  const large = portrait ? { hero: 1290, count: 1120, myth: 930, night: 0.8, writer: 0.48 } : { hero: 1513, count: 1420, myth: 2018, night: 1.035, writer: 0.58 }
   const cx = W / 2
   const hang = (y, size) => ({ x: cx - 2 * k, y, size: size * k })
   const web = (x, y, size, alpha) => ({ x: cx + x * k, y: y * H, size: size * k, alpha })
   // Her web hangs down over the title, and is a little larger than that on every side.
-  const heroBody = hang(heroTop - (portrait ? 70 : 88) * k, 1513), high = heroTop - heroBody.y + titleBox.height
+  const heroBody = hang(heroTop - (portrait ? 70 : 88) * k, large.hero), high = heroTop - heroBody.y + titleBox.height
   const plate = { x: heroBody.x, y: heroBody.y, size: max((0.62 * titleBox.width) / 0.365, (high + (portrait ? 0.2 : 0.3) * H) / 0.37) }
   const nightWeb = web(0, 0.508, 3193 * near, FAINT.night), specimenWeb = web(portrait ? 0 : 20, 0.555, 2889 * near, FAINT.specimens)
   const wideWeb = web(0, 0.508, 3193 * near, FAINT.wide)
@@ -45,19 +46,21 @@ export function layout({ W, H, u, portrait, heroTop, rise, titleBox, held, marks
     W, H, k, rise, plate, heroBody, sway: portrait ? 0.5 : 1, nightWeb, specimenWeb, wideWeb,
     above: -0.2 * 2018 * k, // out of sight over the top edge
     // Next to the numbers, in the corner they leave free; on a tall screen between them.
-    countBody: portrait ? hang(0.44 * H, 1560) : { ...hang(0.27 * H, 1420), x: 0.815 * W },
-    mythBody: hang(portrait ? 0.32 * H : 0.3305 * H, 2018 * hung),
+    countBody: portrait ? hang(0.4 * H, large.count) : { ...hang(0.27 * H, large.count), x: 0.815 * W },
+    mythBody: hang(portrait ? 0.215 * H : 0.3305 * H, large.myth),
+    // Into the dark: when she moves to the middle of the web and when she comes close, from and to; and how strong she is under the languages.
+    into: portrait ? { move: [0.06, 0.46], zoom: [0.3, 0.98], web: [0.3, 0.92] } : { move: [0, 0.95], zoom: [0, 0.95], web: [0.08, 0.9] }, big: large.night, dim: portrait ? 0.4 : 0.5,
     menuBody: { ...hang(portrait ? 0.3 * H : 0.4 * H, portrait ? 1650 : 1900), x: W * (portrait ? 0.76 : 0.74) }, // when the menu finds her away
-    round: min(0.2, (0.21 * W) / (1513 * k)) * ((1513 * k) / plate.size), // how far she strolls to either side in the hero
+    round: min(0.2, (0.21 * W) / heroBody.size) * (heroBody.size / plate.size), // how far she strolls to either side in the hero
     // Her way over the title: across the lines to and fro, and off to the lower left; in web metres from the hub.
-    cross: { x: W / plate.size, low: (plate.y - rise - (portrait ? 0.7 : 0.8) * H) / plate.size, legs: (0.19 * 1513 * k) / plate.size },
+    cross: { x: W / plate.size, low: (plate.y - rise - (portrait ? 0.7 : 0.8) * H) / plate.size, legs: (0.19 * heroBody.size) / plate.size },
     gap: marks[2][0] - marks[1][1], // how far the page is scrolled from the end of the title to the numbers
     // The lower right corner of the screen, from the hub of the dark web.
     corner: { x: W / 2 / specimenWeb.size, y: -(0.445 * H) / specimenWeb.size },
     // Behind the guides of the glyph viewer while that is held.
     strung: strung(W, H, held),
     // Slantwise over the screen, from the hub of the web that comes out of there; and how large she is on it.
-    slant: { w: W / wideWeb.size, h: H / wideWeb.size, from: portrait ? -0.74 : -0.62, to: portrait ? 0.31 : 0.365, low: portrait ? -0.37 : -0.275 }, writer: portrait ? 0.62 : 0.58,
+    slant: { w: W / wideWeb.size, h: H / wideWeb.size, from: portrait ? -0.74 : -0.62, to: portrait ? 0.31 : 0.365, low: portrait ? -0.37 : -0.275 }, writer: large.writer, visitor: portrait ? 0.31 : 0.29,
   }
 }
 
@@ -78,7 +81,7 @@ function nightWalk(L, web, s, flip) {
   const at = t => [bezier(...X, t), bezier(...Y, t)]
   const [x, y] = at(q), [ax, ay] = at(max(0, q - 0.02)), [bx, by] = at(q + 0.02)
   return {
-    x: web.x + x * web.size, y: web.y - y * web.size, size: web.size * BIG,
+    x: web.x + x * web.size, y: web.y - y * web.size, size: web.size * L.big,
     turn: atan2(bx - ax, ay - by) * ramp(s, 0, 0.12) + PI * flip,
   }
 }
@@ -93,7 +96,7 @@ const night = (L, web, goal, rate = 0.62) => {
     L.start('night', 0)
   }
   if (L.at('drop') < 1) {
-    const body = lowered(L, { x: web.x, y: web.y, size: web.size * BIG }, goal > 0.5 ? 0 : 1), d = L.at('drop') // still on her way; or up again, if she is not wanted after all
+    const body = lowered(L, { x: web.x, y: web.y, size: web.size * L.big }, goal > 0.5 ? 0 : 1), d = L.at('drop') // still on her way; or up again, if she is not wanted after all
     if (d < 0.01 && goal > 0.5) depart(L)
     return body && { ...body, phase: (body.y - web.y) / (CYCLE * body.size), weave: ramp(d, 0.7, 1), spin: 1 }
   }
@@ -135,10 +138,10 @@ const crawling = (L, web, goal, rate) => {
 // At the end of the page she comes by now and then, across from one side and the next time back from
 // the other, at another height, by fits and starts. When the page is scrolled up she hurries off.
 // She walks over the questions there, and is small, so that they can still be read.
-const ROUND = 23, AWAY = 5, AMBLE = 0.16, SMALL = 0.5 // seconds from one visit to the next, the least she stays away, metres of spider a second, and her size next to that on the prices
+const ROUND = 23, AWAY = 5, AMBLE = 0.16 // seconds from one visit to the next, the least she stays away, metres of spider a second
 const chance = n => { const v = sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v) }
 function visit(L, web, here) {
-  const time = L.at('visit') ?? 0, n = Math.floor(time / ROUND), { w, h } = L.slant, scale = SMALL * L.writer, edge = w / 2 + 0.18 * scale
+  const time = L.at('visit') ?? 0, n = Math.floor(time / ROUND), { w, h } = L.slant, scale = L.visitor, edge = w / 2 + 0.18 * scale
   const since = time - n * ROUND - AWAY - (n ? 5 * chance(n) : 0), long = min(12, (2 * edge) / scale / AMBLE), on = since > 0 && since < long
   if (on || here) L.run('visit', here ? 1 : 5)
   if (!on) return null
@@ -181,7 +184,7 @@ function rest(L, i, q) {
     case 1: return hero(L, 1)
     case 2: { const { body } = numbers(L, L.gap, q); return { body, yaw: 0.16 * q } }
     case 3: settled(L); return { body: lowered(L, myth(L, q)), yaw: 0.5 * sin(PI * q) }
-    case 4: { const web = dark(L, q); return { web, body: night(L, web, 0), opacity: 0.5, yaw: 0.22 * sin(PI * 2 * q), pitch: 0.1 * q } }
+    case 4: { const web = dark(L, q); return { web, body: night(L, web, 0), opacity: L.dim, yaw: 0.22 * sin(PI * 2 * q), pitch: 0.1 * q } }
     case 5: { const web = pale(L, q), body = night(L, web, 1); return { web: alone(L, web), body, yaw: 0.14 * q } }
     case 6: return framed(L)
     case 7: return priced(L, 0)
@@ -294,20 +297,21 @@ const transitions = [
   (L, t) => { settled(L); return { body: lowered(L, swinging(L, t)), yaw: 0.16 * (1 - t) + 0.7 * sin(PI * t) } },
   // 4 → 5: "ever since, she has continued to weave" — push in while the web bursts open.
   (L, t) => {
-    const e = glide(clamp(t / 0.95)), a = myth(L, 1), b = L.nightWeb
-    const at = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), size: lerp(a.size, b.size, e) }
-    const spin = clamp((t - 0.08) / 0.82), body = night(L, at, 0, 2.4) // hurrying back, if she was off already
+    const part = ([from, to]) => clamp((t - from) / (to - from)), { move, zoom, web } = L.into
+    const m = glide(part(move)), e = glide(part(zoom)), a = myth(L, 1), b = L.nightWeb
+    const at = { x: lerp(a.x, b.x, m), y: lerp(a.y, b.y, m), size: lerp(a.size, b.size, e) }
+    const spin = part(web), body = night(L, at, 0, 2.4) // hurrying back, if she was off already
     return {
       web: { ...at, alpha: b.alpha, spin },
-      body: body && { ...body, size: at.size * lerp(1, BIG, e), phase: body.phase + 0.18 * (1 - t), weave: min(body.weave, ramp(t, 0.02, 0.14)), spin },
-      yaw: -0.5 * sin(PI * e), pitch: 0.24 * sin(PI * e), opacity: lerp(1, 0.5, ramp(t, 0.5, 0.95)),
+      body: body && { ...body, size: at.size * lerp(1, L.big, e), phase: body.phase + 0.18 * (1 - t), weave: min(body.weave, ramp(t, 0.02, 0.14)), spin },
+      yaw: -0.5 * sin(PI * e), pitch: 0.24 * sin(PI * e), opacity: lerp(1, L.dim, ramp(t, 0.5, 0.95)),
     }
   },
   // 6 → 7: she walks off to the right and down past the corner; the web stays.
   (L, t) => {
     const e = glide(t), web = { ...between(dark(L, 1), pale(L, 0), e), spin: 1 }
     const body = night(L, web, clamp(t / 0.84))
-    return { web: alone(L, web), opacity: lerp(0.5, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body }
+    return { web: alone(L, web), opacity: lerp(L.dim, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body }
   },
   (L, t) => {
     const web = { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9) }, body = night(L, web, 1, 1.8), left = alone(L, web)

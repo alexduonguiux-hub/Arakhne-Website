@@ -14,7 +14,9 @@ export const CYCLE = 0.257 // metres of thread to one unit of `phase`
 const BIG = 1.035 // on the dark web she is drawn a touch larger than the silk
 const deg = PI / 180
 // How strong her web is behind each part of the page. It is there to be felt; the text is there to be read.
-const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.15, questions: 0.085 }
+const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.1, questions: 0.05 }
+const ALONE = 0.55 // and how much of that is left once she has walked out of the picture
+const leaving = (L, walk, from, to) => ramp(L.at(walk) ?? to, from, to)
 const between = (a, b, t) => {
   const out = {}
   for (const k in a) out[k] = lerp(a[k], b[k], t)
@@ -116,18 +118,19 @@ const crawling = (L, web, goal, rate) => {
 }
 // At the end of the page she comes by now and then, across from one side and the next time back from
 // the other, at another height, by fits and starts. When the page is scrolled up she hurries off.
-const ROUND = 21, AWAY = 5, AMBLE = 0.125 // seconds from one visit to the next, the least she stays away, and metres of spider a second
+// She walks over the questions there, and is small, so that they can still be read.
+const ROUND = 23, AWAY = 5, AMBLE = 0.16, SMALL = 0.5 // seconds from one visit to the next, the least she stays away, metres of spider a second, and her size next to that on the prices
 const chance = n => { const v = sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v) }
 function visit(L, web, here) {
-  const time = L.at('visit') ?? 0, n = Math.floor(time / ROUND), { w, h } = L.slant, edge = w / 2 + 0.18 * L.writer
-  const since = time - n * ROUND - AWAY - (n ? 5 * chance(n) : 0), long = min(10, (2 * edge) / L.writer / AMBLE), on = since > 0 && since < long
+  const time = L.at('visit') ?? 0, n = Math.floor(time / ROUND), { w, h } = L.slant, scale = SMALL * L.writer, edge = w / 2 + 0.18 * scale
+  const since = time - n * ROUND - AWAY - (n ? 5 * chance(n) : 0), long = min(12, (2 * edge) / scale / AMBLE), on = since > 0 && since < long
   if (on || here) L.run('visit', here ? 1 : 5)
   if (!on) return null
   const way = n % 2 ? 1 : -1, from = lerp(-0.3, 0.34, chance(n + 50)), to = clamp(from + lerp(-0.3, 0.3, chance(n + 90)), -0.36, 0.38), bow = lerp(-0.12, 0.12, chance(n + 130))
   const u = since / long, stops = long > 7 ? 3 : 2, q = u - (0.93 * sin(2 * PI * stops * u)) / (2 * PI * stops)
   const at = v => [way * lerp(-edge, edge, v), h * (lerp(from, to, v) + bow * sin(PI * v))]
   const [x, y] = at(q), [ax, ay] = at(q - 0.03), [bx, by] = at(q + 0.03)
-  return { x: web.x + x * web.size, y: web.y - y * web.size, size: web.size * L.writer, turn: atan2(bx - ax, ay - by), on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0, rapt: true }
+  return { x: web.x + x * web.size, y: web.y - y * web.size, size: web.size * scale, turn: atan2(bx - ax, ay - by), on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0, rapt: true }
 }
 /** `t` of the way from the viewer to the next text: the viewer leaves, the web stays where it was and grows. */
 const MIDWAY = 0.44 // how far across she is when that text has come up
@@ -153,6 +156,8 @@ function swinging(L, t) {
 }
 const dark = (L, q) => ({ ...L.nightWeb, size: L.nightWeb.size * (1 + 0.09 * q), y: L.nightWeb.y - 0.03 * L.H * q, spin: 1 })
 const pale = (L, q) => ({ ...L.specimenWeb, size: L.specimenWeb.size * (1 + 0.07 * q), y: L.specimenWeb.y - 0.05 * L.H * q, spin: 1 })
+/** Her web as she walks out of it to the right: it fades after her. */
+const alone = (L, web) => ({ ...web, alpha: web.alpha * lerp(1, ALONE, leaving(L, 'night', 0.45, 0.95)) })
 
 function rest(L, i, q) {
   switch (i) {
@@ -161,7 +166,7 @@ function rest(L, i, q) {
     case 2: { const { body } = numbers(L, L.gap, q); return { body, yaw: 0.16 * q } }
     case 3: settled(L); return { body: lowered(L, myth(L, q)), yaw: 0.5 * sin(PI * q) }
     case 4: { const web = dark(L, q); return { web, body: night(L, web, 0), opacity: 0.5, yaw: 0.22 * sin(PI * 2 * q), pitch: 0.1 * q } }
-    case 5: { const web = pale(L, q); return { web, body: night(L, web, 1), yaw: 0.14 * q } }
+    case 5: { const web = pale(L, q), body = night(L, web, 1); return { web: alone(L, web), body, yaw: 0.14 * q } }
     case 6: return framed(L)
     case 7: return priced(L, 0)
     case 8: return priced(L, 1, 0, 1, q)
@@ -247,8 +252,7 @@ function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
   if (q >= 1 && L.at('bill') == null) { L.start('bill', end + OVER); L.start('slant', 2) } // coming in at the end of the page
   const now = L.follow('bill', stay ? end + OVER : 0, stay ? rate : 2)
   const view = plunge(L, t, now, stay), b = L.wideWeb, asked = clamp(q - 1), done = now > end
-  const opacity = lerp(1, 0.5, asked) // behind the questions, which are to be read
-  const web = { x: b.x, y: b.y - 0.03 * L.H * q, size: b.size * (1 + 0.05 * q), alpha: lerp(lerp(b.alpha, FAINT.prices, ramp(t, 0.3, 0.9)), FAINT.questions, asked) / opacity, spin: L.follow('laid', 1, 1.6) }
+  const web = { x: b.x, y: b.y - 0.03 * L.H * q, size: b.size * (1 + 0.05 * q), alpha: lerp(lerp(b.alpha, FAINT.prices, ramp(t, 0.3, 0.9)), FAINT.questions, max(asked, out && leaving(L, 'slant', 1.2, 1.95))), spin: L.follow('laid', 1, 1.6) }
   const goal = lerp(MIDWAY, 1, 0.2 * ramp(t, 0, 0.3) + (stay ? 0.8 * clamp((now - 0.3) / (end - 0.3)) : 0)) + (done ? out : 0)
   const body = (done && L.at('slant') > 1.98 ? visit(L, web, last) : null) ?? crawling(L, web, goal, 0.5 * rate)
   if (body) {
@@ -260,7 +264,7 @@ function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
     })
     Object.assign(web, { x: body.x - (x - web.x) * by, y: body.y - (y - web.y) * by, size: web.size * by })
   }
-  return { prices: now, web, body, opacity, yaw: view.yaw, pitch: view.pitch }
+  return { prices: now, web, body, yaw: view.yaw, pitch: view.pitch }
 }
 
 const transitions = [
@@ -286,9 +290,10 @@ const transitions = [
   // 6 → 7: she walks off to the right and down past the corner; the web stays.
   (L, t) => {
     const e = glide(t), web = { ...between(dark(L, 1), pale(L, 0), e), spin: 1 }
-    return { web, opacity: lerp(0.5, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body: night(L, web, clamp(t / 0.84)) }
+    const body = night(L, web, clamp(t / 0.84))
+    return { web: alone(L, web), opacity: lerp(0.5, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body }
   },
-  (L, t) => ({ web: { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9), alpha: FAINT.specimens * (1 - ramp(t, 0.55, 0.95)) }, yaw: 0.14 * (1 - t) }),
+  (L, t) => ({ web: { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9), alpha: ALONE * FAINT.specimens * (1 - ramp(t, 0.55, 0.95)) }, yaw: 0.14 * (1 - t) }),
   (L, t) => { L.start('bill', 0); L.start('laid', 1); return emerge(L, t) },
   (L, t) => priced(L, t),
   // 9 → 10: she crawls on, off the bottom of the screen; the web stays under the questions.

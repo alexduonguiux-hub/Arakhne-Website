@@ -28,6 +28,7 @@ npm run build
 | `src/stage/legs.js` | Her eight legs: where each foot belongs in the design's own poses, and how the joints fold to put a foot somewhere else |
 | `src/stage/walk.js` | Her gait: two sets of four legs in turn (4-2-3-1 up each side), feet on the strands and clear of each other |
 | `src/stage/hang.js` | Her legs on the thread: hind legs letting out or drawing silk hand over hand, the rest feeling the air, and the start when she is touched |
+| `src/stage/whims.js` | What she does of her own accord while nobody scrolls: up and down her thread, round on it, feeling about, cleaning a leg, shifting her stance |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
@@ -42,7 +43,7 @@ npm run build
 | Beat | Section | What she does |
 |---|---|---|
 | – | Opening | swings down and shoots the hero title out of silk, contour by contour |
-| 0 | Hero | the moment the title is whole the camera swings round her and her web flies open; she takes hold of it, cuts the thread at her tail and strolls about on it |
+| 0 | Hero | when the title is whole the camera moves round her in one slow arc and her web opens under her; she takes hold of it, cuts the thread at her tail and strolls about on it |
 | 0 → 1 | Hero | comes down with her web and crawls off it to the lower left while the title climbs |
 | 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame |
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |

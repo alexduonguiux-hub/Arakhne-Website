@@ -10,6 +10,7 @@ import { createDrapes } from './drapes.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
 import { createHang, STARTLE } from './hang.js'
+import { createWhims, gesture } from './whims.js'
 import { LEGS, bend } from './legs.js'
 import { BURST, CYCLE, frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, easeOut, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
@@ -37,7 +38,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const { header, data } = model
   const web = createWeb(model, FIT), silk = web.createMotion(), dragline = createThread()
   const renderer = createRenderer(gl, model, web)
-  const limbs = createHang()
+  const limbs = createHang(), whims = createWhims()
   const walker = createWalker(web.footholds, {
     sway: p => silk.at(p),
     // Every footfall is felt in the strand.
@@ -60,9 +61,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
-  let tail = null, colour = null, night = 0, flare = 0, shown = null, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
+  let tail = null, colour = null, night = 0, flare = 0, shown = null, sway = 0, going = 0, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
-  const swing = { a: 0, v: 0, lag: 0 }
+  const swing = { a: 0, v: 0, lag: 0, by: null }
   const rotations = [], translations = []
   const open = new Float32Array(header.groups)
 
@@ -146,7 +147,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const drawing = body.drawing || 0, down = LEGS.map(leg => planted * (leg.j ? 1 : 1 - clamp(drawing * 1.6)))
     if (planted < 1 || drawing > 0.01) {
       const spin = body.spin ?? 1, stand = body.weave * ramp(spin, 0.18, 0.72)
-      pose = limbs.step(dt, clock, { stand, slide: body.slide || 0, restless: body.busy || 0, drawing, flung: body.flung || 0, startled: fright })
+      pose = limbs.step(dt, clock, { stand, slide: body.slide || 0, restless: body.busy || 0, drawing, flung: body.flung || 0, startled: fright, act: body.act })
       if (web && motion.awake && stand > 0) {
         // Sitting on the web, she keeps hold of it where it moves.
         const k = body.size / web.size, x = (body.x - web.x) / web.size, y = (web.y - body.y) / web.size, [bx, by] = motion.at([x, y])
@@ -158,6 +159,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       const walk = feet.update({
         x: (body.x - ground.x) / ground.size, y: (ground.y - body.y) / ground.size, turn: body.turn, size: body.size / ground.size,
       }, dt, clock, header.center[2], fright)
+      // Her front legs, and now and then another, have time for other things.
+      if (body.act && body.act.kind !== 'gather') LEGS.forEach((leg, i) => { if (leg.j) { const [up, fold] = gesture(leg, walk.feet[i], body.act); walk.knee[i] += up; walk.curl[i] += fold } })
       const mix = (a, b) => a.map((v, i) => lerp(v, b[i], planted)), legs = (a, b) => a.map((v, i) => lerp(v, b[i], down[i]))
       pose = !pose ? walk : {
         feet: pose.feet.map((f, i) => f.map((v, k) => lerp(v, walk.feet[i][k], down[i]))), knee: legs(pose.knee, walk.knee), curl: legs(pose.curl, walk.curl), palps: mix(pose.palps, walk.palps),
@@ -208,9 +211,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   function compose(picture, dt, parallax) {
     const { web, body, motion } = picture, main = motion === silk // not the poster's
     const airy = body?.on === 'page' ? 1 - body.planted : 1 // on the page itself nothing tips
-    const seat = web?.burst ? null : web // not a web that only flies past
-    const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * (body?.on === 'thread' || !seat ? 1 : 0.45)),
-      qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * (seat ? 0.4 : 1)))
+    const seat = web?.burst ? null : web, held = seat ? seat.hold ?? 1 : 0 // not a web that only flies past
+    const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * lerp(1, 0.45, held * (body ? body.planted : 1))),
+      qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * lerp(1, 0.4, held)))
     const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size, picture.wide)
     if (web) {
       model.webOpening(web.spin, open)
@@ -225,7 +228,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       if (main) steer(body, dt)
       const pose = poseFor(body, dt, seat, motion, main ? flare : 0)
       let { x, y } = body, z = 0
-      const loose = body.thread * (1 - body.weave * (seat ? 1 : 0)) * airy
+      const loose = body.thread * (1 - body.weave * held) * airy
       if (seat && loose < 1) {
         // On the web she tips with it.
         const r = qrot(tilt, [x - web.x, web.y - y, 0]), w = 1 - r[2] / lens(web.size)
@@ -236,7 +239,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       x += sin(lean) * reach * loose
       if (main) { x += dragline.bob.x * loose; y += dragline.bob.y * loose }
       const spinQ = qaxis(0, 0, 1, body.turn + (lean + (main ? clamp(dragline.bob.x / max(120, reach), -0.7, 0.7) : 0)) * loose)
-      const turn = qmul(tilt, spinQ)
+      const turn = qmul(qmul(tilt, spinQ), qaxis(0, 1, 0, body.twist || 0))
       const shift = qrot(turn, pose.offset)
       const tip = model.solve(pose, turn, rotations, translations)
       for (const t of translations) { t[0] += shift[0]; t[1] += shift[1]; t[2] += shift[2] + z / body.size }
@@ -258,6 +261,25 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     step(dt)
   }
 
+  /** Left to herself she finds things to do. */
+  function amuse(dt, { web, body }, calm) {
+    if (!body) return
+    const seated = web && !web.burst ? body.weave * (web.hold ?? 1) : 0, hanging = body.thread * (1 - seated) * (1 - body.planted) * (1 - (body.fine || 0)), standing = body.on === 'thread' ? 0 : body.planted * (body.settled ?? 1)
+    // Half-way through a web she goes on with it.
+    const weaving = web && !web.burst && body.on === 'thread' && body.weave > 0.5 && body.spin < 0.97 ? 1 : 0
+    whims.step(dt, { calm: calm && !body.rapt && !(body.busy > 0.4) && !(body.flung > 0.05), hanging, standing })
+    body.hanging = hanging
+    body.y += whims.climb * body.size * hanging
+    body.phase += (whims.climb * hanging) / CYCLE
+    body.twist = whims.twist * hanging
+    body.busy = max(body.busy || 0, whims.stir * max(hanging, weaving))
+    body.act = calm || whims.act?.w > 0.01 ? whims.act : null
+    if (standing) {
+      const [x, y, turn] = whims.stance
+      body.x += x * body.size * standing; body.y += y * body.size * standing; body.turn += turn * standing
+    }
+  }
+
   function step(dt) {
     const reduced = still.matches
     if (!reduced) clock += dt
@@ -271,6 +293,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (Math.abs(target - scrollAt) < 0.05) scrollAt = target
     Object.assign(tempo, { dt: menu.on ? 0 : dt, instant: reduced || tempo.settling })
 
+    // How much the page is on the move.
+    const pace = reduced || jump ? 0 : clamp((Math.abs(scrollAt - previous) / max(dt, 1 / 240) / view.H) * 4)
+    going += (pace - going) * (1 - exp(-dt * (pace > going ? 12 : 1.6)))
+    L.going = going
     const { i, t, q } = locate(scrollAt)
     // In the opening the web of the hero waits for the title.
     if (intro?.on && !reduced && i === 0 && !menu.on) start('burst', max(0, intro.now - intro.script.end - BURST))
@@ -288,6 +314,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     dragline.step(dt)
 
     const { body } = picture
+    amuse(dt, picture, !reduced && !jump && pace < 0.04 && !(opening && intro.on))
     const rolled = body && lastPhase != null && dt ? clamp((body.phase - lastPhase) / dt, -6, 6) : 0, travel = Math.abs(rolled)
     const spinning = body && lastSpin != null && dt ? clamp(Math.abs((body.spin ?? 1) - lastSpin) / dt * 2.5) : 0
     lastPhase = body ? body.phase : null; lastSpin = body ? body.spin ?? 1 : null
@@ -304,16 +331,22 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     }
 
     // A light pendulum, pushed by the pointer and by scrolling.
-    if (reduced) swing.a = swing.v = swing.lag = 0
+    if (reduced || jump) Object.assign(swing, { a: 0, v: 0, lag: 0 })
     else {
+      // Where the scroll swings her she goes; once it stops, she swings on and comes to rest.
+      if (body) swing.a += ((body.swung || 0) - (swing.by ?? 0)) * L.sway
+      swing.v += 0.055 * whims.push * (body?.hanging || 0)
+      if (whims.push && body?.hanging > 0.5) dragline.nudge(0, 14 * whims.push)
       const push = 0.03 * sin(clock * 0.7) + 0.02 * sin(clock * 1.13 + 1)
       swing.v += (-9 * swing.a - 1.5 * swing.v + push + clamp((scrollAt - previous) / view.H, -0.1, 0.1) * 5 * cos(clock * 1.9)) * dt
-      swing.a = clamp(swing.a + swing.v * dt, -0.2, 0.2)
+      swing.a = clamp(swing.a + swing.v * dt, -0.45, 0.45)
       swing.lag += (swing.v - swing.lag) * (1 - exp(-dt * 8))
       pointer.x += (pointer.tx - pointer.x) * (1 - exp(-dt * 4))
       pointer.y += (pointer.ty - pointer.y) * (1 - exp(-dt * 4))
       if (flare) { flare += dt; if (flare > STARTLE) flare = 0 }
     }
+
+    swing.by = body ? body.swung || 0 : null
 
     // Colours turn in about half a second, whatever the scroll does.
     const goal = tone(i, t), ease = colour && !reduced ? 1 - exp(-dt * 8) : 1
@@ -339,8 +372,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       shown = null
     } else {
       blank = false
-      const sway = body && body.on !== 'web' ? 0.12 * sin(clock * 0.53) : 0
-      const scene = compose(picture, dt, [pointer.x + (reduced ? 0 : sway), pointer.y])
+      sway += ((body ? (body.on === 'web' ? 1 - body.planted : 1) : 0) - sway) * (1 - exp(-dt * 2))
+      const scene = compose(picture, dt, [pointer.x + (reduced ? 0 : 0.12 * sway * sin(clock * 0.53)), pointer.y])
       const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
         scene.script = { name, x, y, now, radius }
         // Every shot kicks her back a little.

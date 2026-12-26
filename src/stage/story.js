@@ -111,18 +111,19 @@ const leaving = (L, web, goal) => {
   return s > 1.98 ? null : { ...heroWalk(L, web, s, flip), on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0 }
 }
 
-// The hero. As soon as the title is written the camera swings round her and her web flies open
+// The hero. As soon as the title is written the camera moves round her in one slow arc and her web opens
 // from under her; she takes hold of it, cuts the thread at her tail, and from then on she is on
 // her feet, strolling about her web. That much runs on a clock, in seconds from the last letter.
-const SEIZE = 0.95, SEVER = 1.62, STROLL = 1.9, OPEN = 3.2
-export const BURST = 0.1 // how long after the title
+const SEIZE = 1.35, SEVER = 2.1, STROLL = 2.4, OPEN = 3.7
+export const BURST = 0 // how long after the title
+const slow = x => ((x = clamp(x)), x * x * x * (x * (6 * x - 15) + 10)) // no jerk at either end
 function burst(L, t) {
   if (L.at('burst') == null) L.start('burst', OPEN) // the opening was not played
-  const b = L.follow('burst', OPEN, 1 + 5 * t), kick = b < 0.17 ? ramp(b, 0, 0.17) : exp(-3.4 * (b - 0.17)) * cos(5.2 * (b - 0.17))
+  const b = L.follow('burst', OPEN, 1 + 5 * t)
   return {
-    b, kick, turned: ramp(b, 0.1, 1.15), planted: ramp(b, SEIZE, SEIZE + 0.35), cut: max(0, b - SEVER),
-    spin: easeOut((b - 0.06) / 0.8), snip: ramp(b, SEVER - 0.32, SEVER - 0.12) * (1 - ramp(b, SEVER, SEVER + 0.22)),
-    flung: ramp(b, 0, 0.14) * (1 - ramp(b, 0.6, SEIZE)),
+    b, turned: slow(b / 2.7), near: slow(b / 1.2) * (1 - slow((b - 0.9) / 1.8)), hold: ramp(b, 0.4, SEIZE), planted: ramp(b, SEIZE, SEIZE + 0.35), cut: max(0, b - SEVER),
+    spin: 0.35 * smooth((b - 0.3) / 1.1) + 0.65 * easeOut((b - 0.3) / 1.1), snip: ramp(b, SEVER - 0.32, SEVER - 0.12) * (1 - ramp(b, SEVER, SEVER + 0.22)),
+    flung: ramp(b, 0.1, 0.55) * (1 - ramp(b, 0.8, SEIZE)),
   }
 }
 // Her round, a flat figure of eight across the hub, in web metres. She goes by fits and starts, as spiders do.
@@ -133,17 +134,18 @@ function stroll(L, away) {
 
 // 1 → 2: the scroll takes her down with her web and off it to the lower left, all while the title climbs.
 function hero(L, t) {
-  const { b, kick, turned, planted, cut, spin, snip, flung } = burst(L, t), e = glide(t), a = L.heroBody, w = L.heroWeb
-  const near = 1 + 0.75 * max(0, kick) + 0.3 * min(0, kick), down = { x: lerp(a.x, w.x, e), y: lerp(lerp(a.y, w.y, e), 0.46 * L.H, 0.55 * max(0, kick)), size: lerp(a.size / 0.9503, w.size, e) * near }
-  const web = b > 0.06 ? { ...down, spin, alpha: lerp(0.62, 1, e) } : null
+  const { b, turned, near, hold, planted, cut, spin, snip, flung } = burst(L, t), e = glide(t), a = L.heroBody, w = L.heroWeb
+  const down = { x: lerp(a.x, w.x, e), y: lerp(lerp(a.y, w.y, e), 0.46 * L.H, 0.3 * near), size: lerp(a.size / 0.9503, w.size, e) * (1 + 0.4 * near) }
+  const web = b > 0.3 ? { ...down, spin, hold, alpha: lerp(0.62, 1, e) } : null
   const { s, flip } = L.walk('hero', glide(clamp((t - 0.1) / 0.9)), 0.42), path = heroWalk(L, down, s, flip)
   const round = stroll(L, s), still = 1 - ramp(s, 0, 0.5)
   return {
     web, title: 0.78 * t + 0.22 * t * t, cut,
-    yaw: 0.62 * turned * (1 - e) - 1.2 * kick, pitch: 0.6 * turned * (1 - e) + 0.3 * sin(PI * e) - 0.55 * kick,
+    yaw: 0.62 * turned * (1 - e), pitch: 0.6 * turned * (1 - e) + 0.3 * sin(PI * e),
     body: {
       ...path, x: path.x + round.x * still * down.size, y: path.y - round.y * still * down.size, turn: lerp(round.turn, path.turn, ramp(s, 0.02, 0.3)) * planted,
-      on: planted > 0.5 ? 'web' : 'thread', phase: 0, weave: ramp(b, 0, 0.12), planted, thread: cut > 0 ? 0 : 1, flung, snip,
+      on: planted > 0.5 ? 'web' : 'thread', phase: 0, weave: ramp(b, 0.3, 0.9), planted, thread: cut > 0 ? 0 : 1, flung, snip,
+      rapt: b < OPEN, settled: ramp(s, 0.6, 1),
     },
   }
 }
@@ -151,7 +153,7 @@ function hero(L, t) {
 // She swings down from above on a fresh thread, turning as she comes.
 const arrive = (body, L, t) => {
   const e = 1 - (1 - t) ** 1.9
-  return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), lean: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5), busy: 0.8 * (1 - ramp(t, 0.55, 1)) })
+  return hang({ ...body, y: lerp(L.above, body.y, e) }, { phase: ((L.above - body.y) * (1 - e)) / (CYCLE * body.size), swung: 0.42 * (1 - t) ** 1.2 * cos(t * 8.5), busy: 0.8 * (1 - ramp(t, 0.55, 1)) * L.going })
 }
 
 // Into the prices the camera dives under her: she turns and drops straight at the lens, legs
@@ -196,8 +198,8 @@ function priced(L, t, out = 0, rate = 1) {
       phase: (2 * (y0 - a.y)) / (L.priceBody.y - a.y), spin: clamp((now - begin) / (end - begin)), weave: ramp(now, begin - 0.35, begin - 0.05) * (1 - ramp(now, end - 0.3, end + 0.3)),
       // Her hind legs see to the cut.
       snip: ramp(after, 0.2, 0.4) * (1 - ramp(cut, 0, 0.2)),
-      busy: ramp(t, 0.02, 0.25) * (1 - ramp(after, 0.1, 0.5)),
-      lean: 0.2 * sin(PI * clamp(t)) * cos(t * 9) + view.swing, flung: ramp(view.close, 0.2, 0.75) * free, fine: view.close * free,
+      busy: ramp(t, 0.02, 0.25) * (1 - ramp(after, 0.1, 0.5)) * (stay ? 1 : L.going),
+      swung: 0.2 * sin(PI * clamp(t)) * cos(t * 9), lean: view.swing, flung: ramp(view.close, 0.2, 0.75) * free, fine: view.close * free,
     }),
     yaw: view.yaw * free, pitch: view.pitch * free, wide: lerp(1, view.wide, free),
   }

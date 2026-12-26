@@ -1,5 +1,6 @@
 import { clamp, cos, exp, lerp, max, qaxis, qmul, ramp, sin, smooth, PI } from './math.js'
 import { LEGS } from './legs.js'
+import { gesture } from './whims.js'
 
 // What her legs do while she has no ground under them: hanging from her thread, letting
 // herself down, drawing silk, and sitting still on a web. Everything is said in places for the
@@ -29,9 +30,10 @@ export function createHang() {
   /**
    * `stand` goes from the hanging pose to the one on a web; `slide` is the thread let out, m/s
    * (less than nothing when she goes up); `restless` 0–1 is how busy she is, `drawing` 0–1
-   * whether she is pulling silk, `flung` 0–1 whether she throws her legs wide; `startled` seconds since a fright, or 0.
+   * whether she is pulling silk, `flung` 0–1 whether she throws her legs wide; `startled` seconds since a fright, or 0;
+   * `act` is what her legs are at of their own accord (whims.js), if anything.
    */
-  function step(dt, clock, { stand, slide, restless, drawing, flung, startled }) {
+  function step(dt, clock, { stand, slide, restless, drawing, flung, startled, act }) {
     const soft = rate => (fresh ? 1 : 1 - exp(-dt * rate))
     busy += (restless - busy) * soft(9)
     reel += (drawing - reel) * soft(8)
@@ -64,6 +66,9 @@ export function createHang() {
         move(along * STEP[j][0] + ROUND[j][0] * lift * zeal, along + ROUND[j][1] * lift * zeal, 0.02 * lift * zeal)
         up += (0.6 + 0.4 * lift) * zeal; fold += 0.85 * lift * zeal
       }
+
+      // ── Something she has thought of herself; not with the legs that hold the thread.
+      if (act && (j || act.kind !== 'gather')) { const [u, f] = gesture(leg, out, act); up += u; fold += f }
 
       // ── Dropping on something: all legs wide, trembling a little with the speed.
       if (flung > 0.002) {

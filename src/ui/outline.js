@@ -9,8 +9,8 @@ const load = style => (files[style] ??= fetch(`${import.meta.env.BASE_URL}glyphs
 /** Pen moves and points of an entry at a weight. */
 function at(entry, weight) {
   if (entry.length > 2) return entry[{ 400: 0, 500: 1, 600: 2, 700: 3 }[weight]]
-  const [ops, [regular, medium, bold]] = entry
-  const move = { 400: () => 0, 500: i => medium[i], 600: i => (medium[i] + bold[i]) / 2, 700: i => bold[i] }[weight]
+  const [ops, [regular, medium, bold, off]] = entry
+  const move = { 400: () => 0, 500: i => medium[i], 600: i => Math.floor((medium[i] + bold[i]) / 2) + (off?.[i] ?? 0), 700: i => bold[i] }[weight]
   return [ops, regular.map((v, i) => v + move(i))]
 }
 

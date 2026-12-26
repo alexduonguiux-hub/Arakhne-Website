@@ -105,8 +105,9 @@ runpy.run_path(str(root / 'scripts/outlines.py'))
 
 # Contours of everything on the glyph sheet, in the cubic curves they were drawn with, for
 # the outline shown on hover. One file per style, loaded when needed. An entry is
-# [ops, [regular, medium, bold]]; SemiBold lies half-way between the last two. The few glyphs
-# whose points differ from weight to weight have four [ops, points] instead.
+# [ops, [regular, medium, bold, semibold]]: medium and bold as the way from regular, SemiBold as
+# what it is off half-way between those two, if it is at all. The few glyphs whose points differ
+# from weight to weight have four [ops, points] instead.
 from fontTools.pens.qu2cuPen import Qu2CuPen
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 def contours(source):
@@ -127,17 +128,18 @@ def contours(source):
         return ops, [round(v) for p in points for v in p]
     return draw
 (root / 'public/glyphs').mkdir(parents=True, exist_ok=True)
-for style, source, names in (('normal', upright, ('Regular', 'Medium', 'Bold')), ('italic', italic, ('Italic', 'MediumItalic', 'BoldItalic'))):
+for style, names in (('normal', ('Regular', 'Medium', 'SemiBold', 'Bold')), ('italic', ('Italic', 'MediumItalic', 'SemiBoldItalic', 'BoldItalic'))):
     masters = [contours((Path(statics) / f'ZenArakhne-{n}.otf').read_bytes()) for n in names]
-    m = instantiateVariableFont(TTFont(source), {'wght': 600}); m.flavor = None; raw = BytesIO(); m.save(raw)
-    semibold, entries, apart = contours(raw.getvalue()), [], 0
+    entries, apart = [], 0
     for text in (t for _, chars in groups_out for t in chars):
         drawn = [draw(text) for draw in masters]
         if len({ops for ops, _ in drawn}) == 1:
-            first = drawn[0][1]
-            entries.append([drawn[0][0], [first, *([b - a for a, b in zip(first, points)] for _, points in drawn[1:])]])
+            first, medium, semibold, bold = (points for _, points in drawn)
+            way = [[b - a for a, b in zip(first, points)] for points in (medium, bold)]
+            off = [s - a - (m + b) // 2 for a, m, b, s in zip(first, *way, semibold)]
+            entries.append([drawn[0][0], [first, *way, *([off] if any(off) else [])]])
         else:
-            drawn.insert(2, semibold(text)); entries.append(drawn); apart += 1
+            entries.append(drawn); apart += 1
     path = root / f'public/glyphs/{style}.json'
     path.write_text(json.dumps(entries, separators=(',', ':')))
     print(path.name, len(entries), 'entries,', apart, 'with their own points per weight,', path.stat().st_size // 1024, 'KB')

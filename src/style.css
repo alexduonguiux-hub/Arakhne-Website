@@ -94,7 +94,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .text::before { margin-bottom: -.13em; }
   .text::after { margin-top: -.07em; }
   .nav__mark span { margin-top: -.18em; }
-  .poster__letters span { margin-top: -.08em; }
+  .poster__letters span { margin-top: calc(-.08em - var(--room)); }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -236,7 +236,8 @@ html { touch-action: pan-y pinch-zoom; }
   position: relative;
   container-type: inline-size;
   aspect-ratio: 464 / 682.05;
-  background: var(--night);
+  /* One old sheet in two pictures: printed black here, and bare in the letters. */
+  background: var(--night) url(/paper/ink.webp) 0 0 / 100% 100%;
   color: var(--cream);
   will-change: transform;
 }
@@ -251,6 +252,14 @@ html { touch-action: pan-y pinch-zoom; }
   font-weight: 400;
   line-height: .8;
   text-box: trim-both cap alphabetic;
+  /* Room for the serifs, which the background would otherwise stop short of. */
+  --room: 4cqw;
+  margin: calc(-1 * var(--room));
+  padding: var(--room);
+  background: var(--cream) url(/paper/bare.webp) calc(var(--room) - var(--x) / 464 * 100cqw) calc(var(--room) - var(--y) / 464 * 100cqw) / 100cqw auto no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 .poster figcaption {
   position: absolute;

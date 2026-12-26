@@ -84,6 +84,12 @@ npm pack game-sound-effects@0.2.6 && tar -xzf game-sound-effects-0.2.6.tgz
 python3 scripts/sounds.py package/public/sounds
 ```
 
+The old paper of the specimen poster, in two pictures of the same sheet, printed black and bare (needs `pip install numpy pillow`):
+
+```bash
+python3 scripts/paper.py
+```
+
 After a new version of the fonts (both need `pip install fonttools brotli uharfbuzz skia-pathops`):
 
 ```bash

@@ -432,14 +432,19 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .faq .text { padding: 0 0 calc(40 * var(--u)); font-size: max(20px, 28 * var(--u)); line-height: 1.12; letter-spacing: 0; text-box: normal; max-width: calc(25% + 5px + 30em); margin-left: 0; padding-left: calc(25% + 5px); animation: answer .45s both; }
 @keyframes answer { from { opacity: 0; translate: 0 8px; } }
 
-/* The end: a few lines, and the name once more, as wide as the page */
+/* The end: a line of labels, and the name once more, as wide as the page */
 .foot { container-type: inline-size; margin-top: auto; padding-top: calc(200 * var(--u)); }
-.foot__info { position: relative; z-index: 1; /* the lines of the name reach up over it */ padding-left: .125em; text-align: center; line-height: 1.2; }
-.foot__info a { position: relative; }
-.foot__info a::before { content: ''; position: absolute; inset: -14px -14px 0; } /* a finger needs more room than a line has */
-.foot__info a:last-child::before { inset: 0 -14px -14px; }
-@media (hover: hover) { .foot__info a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .2em; } }
-.foot__name { position: relative; margin: calc(45 * var(--u)) 0 0 -.035em; font-size: calc(100cqw / 5.9); white-space: nowrap; }
+.foot__info { position: relative; z-index: 1; /* the lines of the name reach up over it */ display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; }
+.foot__info p { padding-left: .125em; text-align: center; line-height: 1.2; }
+.foot__info a { position: relative; justify-self: start; }
+.foot__info p + a { justify-self: end; margin-right: -.125em; }
+.foot__info a::before { content: ''; position: absolute; inset: -14px; }
+@media (hover: hover) { .foot__info a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .25em; } }
+@container (width < 480px) { /* all three side by side would nearly touch */
+  .foot__info { grid-template-columns: auto auto; justify-content: space-between; row-gap: 22px; }
+  .foot__info p { grid-area: 1 / 1 / auto / -1; }
+}
+.foot__name { position: relative; margin-top: calc(31 * var(--u)); font-size: calc(100cqw * 239.2 / 1432); text-align: center; white-space: nowrap; }
 
 /* Menu */
 .menu { position: fixed; inset: 0; overflow: hidden; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
@@ -487,7 +492,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .faq summary .label, .faq__q { grid-column: 1 / -1; }
   .faq .text { padding: 0 44px 28px 0; }
   .foot { padding-top: 120px; }
-  .foot__name { margin: 36px 0 0; text-indent: -.035em; font-size: calc(100cqw / 3.79); line-height: .84; }
+  .foot__name { margin-top: 32px; text-align: left; text-indent: -.035em; font-size: calc(100cqw / 3.79); line-height: .84; }
   .foot__name span { display: block; text-indent: 0; }
   .poster-slot { width: 78vw; margin-top: -14svh; scroll-margin-top: calc(50svh - 57vw); }
   .tester__controls { gap: 14px 20px; inset: auto var(--pad) 28px; }

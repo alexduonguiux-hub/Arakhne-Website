@@ -71,7 +71,7 @@ export function setupGlyphs(section) {
     // Centre what is inked, not the advance width: italics lean out of theirs.
     pen.font = `${fontStyle} ${fontWeight} 1000px ${fontFamily}`
     const { width, actualBoundingBoxLeft: from, actualBoundingBoxRight: to } = pen.measureText(large.textContent)
-    const half = ((from + to) / 2000) * em, middle = Math.max(half, Math.min(wide - half, (left + wide - right) / 2))
+    const half = ((from + to) / 2000) * em, middle = wide / 2
     stage.style.setProperty('--middle', `${middle + ((width - to + from) / 2000) * em}px`)
     stage.classList.toggle('is-over-names', middle - half < left - 8)
     stage.classList.toggle('is-over-heights', middle + half > wide - right + 8)

@@ -28,14 +28,14 @@ export function createStrands() {
   const place = [], course = [], tags = [], laid = [], joins = [], points = []
   return {
     place, course, tags, laid, joins, points,
-    /** `wide` in px, `alpha`, two numbers for the shader (`tag`), and where it is drawn to once it is `laid`: each a value, or a function of the point's number. */
-    add(line, { wide = 1, alpha = 1, tag = [0, 0], pull = [0, 0] }) {
+    /** `wide` in px, `alpha`, two numbers for the shader (`tag`), and where it is drawn to once it is `laid`: each a value, or a function of the point's number. A `bare` one is only its points. */
+    add(line, { wide = 1, alpha = 1, tag = [0, 0], pull = [0, 0], bare = false }) {
       const of = (v, i) => (typeof v === 'function' ? v(i) : v), first = points.length
       line.forEach((p, i) => {
         const [x, y] = heading(line, i), w = of(wide, i), a = of(alpha, i), t = of(tag, i), l = of(pull, i), k = points.length * 2
         points.push(p)
         for (const side of [-1, 1]) { place.push(p[0], p[1], side, w); course.push(x, y, a); tags.push(t[0], t[1]); laid.push(l[0], l[1], 0) }
-        if (i) joins.push(k - 2, k - 1, k, k, k - 1, k + 1)
+        if (i && !bare) joins.push(k - 2, k - 1, k, k, k - 1, k + 1)
       })
       return first
     },

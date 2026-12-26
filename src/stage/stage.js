@@ -347,13 +347,14 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     // How much the page is on the move.
     const pace = reduced || jump ? 0 : clamp((Math.abs(scrollAt - previous) / max(dt, 1 / 240) / view.H) * 4)
     going += (pace - going) * (1 - exp(-dt * (pace > going ? 12 : 1.6)))
-    L.going = going
+    Object.assign(L, { going, page: menu.on ? scrollAt : clamp(page, 0, view.end) })
     const { i, t, q } = locate(scrollAt)
     // In the opening the web of the hero waits for the title.
-    if (intro?.on && !reduced && i === 0 && !menu.on) start('burst', max(0, intro.now - title.script.end - BURST))
+    const early = i === 0 || (i === 1 && t < 0.25) // the title is still to be seen
+    if (intro?.on && !reduced && early && !menu.on) start('burst', max(0, intro.now - title.script.end - BURST))
     let picture = frame(L, i, t, q), opening = intro?.on
     if (opening) {
-      if (reduced || i > 0) intro.finish()
+      if (reduced || !early || !picture.body) intro.finish()
       else {
         if (scrollAt > 4 && !waiting) intro.hurry()
         intro.step(waiting ? 0 : dt)

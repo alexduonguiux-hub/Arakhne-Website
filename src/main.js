@@ -106,8 +106,7 @@ function measure() {
   }
   const { frame, view } = guides(), high = $('.glyphs__view').offsetHeight
   const heroTop = title.offsetTop
-  // On a tall screen it stays about the middle, with its web all around it.
-  rise = heroTop - (portrait ? Math.max(84, 0.42 * (H - title.offsetHeight)) : 90 * u)
+  rise = hero.offsetHeight - H
   // The alphabet waits in the middle for the book, which comes to rest a little above it.
   const room = letters.parentElement.offsetHeight, tall = letters.offsetHeight, book = $('.specimens__book')
   Object.assign(sliding, { from: $('.specimens').offsetTop, room, way: room - parseFloat(getComputedStyle(book).paddingTop), foot: (room + tall) / 2, tall, up: 98 * u })

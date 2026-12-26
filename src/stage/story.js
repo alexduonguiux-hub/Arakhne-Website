@@ -216,16 +216,17 @@ function stroll(L, away) {
   return { x: wide * sin(u), y: 0.17 * wide * sin(2 * u), turn: atan2(cos(u), -0.34 * cos(2 * u)) * ramp(time, 0, 0.7) }
 }
 
-// 1 → 2: the title climbs, and the web it is a part of with it, while she crawls down across the
-// letters and off to the lower left. `gone` is how far the page has carried all of it off, in px.
+// 1 → 2: the title goes along with the page from the first touch, as anything else on it does (`L.page` is how
+// far that has got), and the web it is a part of with it, while she crawls down across the letters and off to
+// the lower left. `gone` is how far it has been carried since `t` was 1, in px.
 function hero(L, t, gone = 0) {
-  const { b, turned, near, hold, planted, cut, spin, snip, flung } = burst(L, t), e = glide(t), p = L.plate, climbed = 0.78 * t + 0.22 * t * t
-  const plate = { x: p.x + 0.02 * L.W * turned * (1 - e), y: p.y - climbed * L.rise - gone, size: p.size * (1 + 0.03 * near) }
+  const { b, turned, near, hold, planted, cut, spin, snip, flung } = burst(L, t), p = L.plate, way = clamp(L.page, 0, L.rise + L.gap), e = glide(clamp(way / (0.9 * L.H)))
+  const plate = { x: p.x + 0.02 * L.W * turned * (1 - e), y: p.y - way, size: p.size * (1 + 0.03 * near) }
   const web = b > 0.3 ? { ...plate, spin, hold, alpha: FAINT.hero, edge: EDGE } : null
   const { s, flip } = L.walk('hero', gone ? 1 + clamp(gone / (0.55 * L.H)) : glide(clamp((t - 0.06) / 0.94)), gone ? 0.62 : 0.34), path = heroWalk(L, plate, s, flip)
   const round = stroll(L, s), still = 1 - ramp(s, 0, 0.35)
   return {
-    web, plate, tied: ramp(b, 0, 0.9), title: climbed, cut,
+    web, plate, tied: ramp(b, 0, 0.9), title: min(1, way / L.rise), cut,
     yaw: turned * lerp(0.24, -0.12, e) + 0.2 * sin(PI * turned), pitch: turned * lerp(0.2, 0.1, e) + 0.24 * sin(PI * turned) + 0.12 * sin(PI * e),
     body: s > 1.98 ? null : {
       ...path, x: path.x + round.x * still * plate.size, y: path.y - round.y * still * plate.size, turn: lerp(round.turn, path.turn, ramp(s, 0.02, 0.2)) * planted,

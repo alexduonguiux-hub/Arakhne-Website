@@ -261,6 +261,7 @@ export function createRenderer(gl, model, web) {
     gl.uniform1f(text.u.uStay, kept.fill && !script.full ? 1 : 0)
     gl.uniform1f(text.u.uEven, 0)
     hold(text, kept, script.shift, script.laid)
+    const done = kept.fill && script.done && script.alpha >= 1
     if (kept.fill) {
       // First what comes under the letters, then a hole for each, or ink where they are to be full, then its outline.
       gl.drawElements(gl.TRIANGLES, kept.under, COUNT, 0)
@@ -277,15 +278,21 @@ export function createRenderer(gl, model, web) {
       gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
       gl.colorMask(true, true, true, true)
       gl.stencilFunc(gl.NOTEQUAL, 128, 127)
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE)
-      gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
-      gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
-      if (script.full) {
-        gl.stencilFunc(gl.EQUAL, 128, 255)
+      if (done) {
+        // Full letters hide whatever is behind them: ink, once, wherever there is a letter.
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.ZERO)
-        gl.uniform1f(text.u.uNow, script.now)
+        gl.drawElements(gl.TRIANGLES, 6, COUNT, kept.filled * BYTES)
+      } else {
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE)
+        gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
         gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
+        gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+        if (script.full) {
+          gl.stencilFunc(gl.EQUAL, 128, 255)
+          gl.stencilOp(gl.KEEP, gl.KEEP, gl.ZERO)
+          gl.uniform1f(text.u.uNow, script.now)
+          gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
+        }
       }
       gl.disable(gl.STENCIL_TEST)
       gl.uniform2f(text.u.uWide, frame[2], 1)
@@ -301,7 +308,7 @@ export function createRenderer(gl, model, web) {
       gl.uniform1f(text.u.uEven, 0)
       from = kept.edges
     }
-    gl.drawElements(gl.TRIANGLES, kept.count - from, COUNT, from * BYTES)
+    if (!done) gl.drawElements(gl.TRIANGLES, kept.count - from, COUNT, from * BYTES)
   }
 
   function drawStrip(strip) {
@@ -321,14 +328,15 @@ export function createRenderer(gl, model, web) {
     most: long ? 1e6 : 32767,
     /**
      * Keeps a text as threads. `under` is how many of its joins come before the letters, `edges` how many
-     * there are with the contours themselves, and `fill` the triangles that cover them, fan by fan, if they are to hide what is behind.
+     * there are with the contours themselves, and `fill` the triangles that cover them, fan by fan, if they are to hide what is behind;
+     * its last two cover all of it at once.
      */
     setScript(name, threads, { fill, under, edges } = {}) {
       const kept = (scripts[name] = strands(threads, scripts[name]))
       if (!fill) return
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, (kept.fill ??= gl.createBuffer()))
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Joins.from(fill), gl.STATIC_DRAW)
-      Object.assign(kept, { under, edges, filled: fill.length })
+      Object.assign(kept, { under, edges, filled: fill.length - 6 })
     },
     /** How far each corner of the web is drawn aside where it is tied to the title, in metres, and how much fainter it is there. */
     setWeave(laid) { upload(orb.laid, laid, gl.STATIC_DRAW) },

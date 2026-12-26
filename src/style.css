@@ -192,7 +192,7 @@ main .cobweb { opacity: .48; }
 .languages h2, .specimens__set .display { position: relative; }
 
 /* 1–2 */
-.hero { height: 235svh; }
+.hero { height: 130svh; }
 .hero__title {
   position: absolute;
   left: 50%;
@@ -317,9 +317,12 @@ main .cobweb { opacity: .48; }
 .tester__controls label:nth-of-type(2) { margin-right: auto; }
 .tester__controls output { min-width: 2.4em; }
 .tester__controls .btn + .btn { margin-left: -18px; }
-input[type='range'] { appearance: none; width: 150px; height: 28px; margin: 0; background: linear-gradient(currentColor, currentColor) center / 100% 1px no-repeat; color: inherit; cursor: ew-resize; }
-input[type='range']::-webkit-slider-thumb { appearance: none; width: 9px; height: 17px; border: 0; background: var(--ink); }
-input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; border-radius: 0; background: var(--ink); }
+/* A round knob in a wider, unseen one: there is more to take hold of than there is to see. */
+input[type='range'] { --knob: 18px; --more: 9px; appearance: none; width: calc(150px + 2 * var(--more)); height: calc(var(--knob) + 2 * var(--more)); margin: 0 calc(-1 * var(--more)); background: linear-gradient(currentColor, currentColor) center / calc(100% - 2 * var(--more)) 1px no-repeat; color: inherit; cursor: grab; }
+input[type='range']:active { cursor: grabbing; }
+input[type='range']::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: calc(var(--knob) + 2 * var(--more)); height: calc(var(--knob) + 2 * var(--more)); border: var(--more) solid transparent; border-radius: 50%; background: var(--ink) padding-box; }
+input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(--knob) + 2 * var(--more)); height: calc(var(--knob) + 2 * var(--more)); border: var(--more) solid transparent; border-radius: 50%; background: var(--ink) padding-box; }
+@media (hover: none) { input[type='range'] { --knob: 24px; --more: 10px; } }
 
 /* 10 */
 .glyphs { --style: normal; --weight: 400; display: grid; grid-template-columns: 1fr 1fr; gap: 40px; padding: 0 var(--pad) 40svh; }

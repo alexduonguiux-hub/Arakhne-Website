@@ -130,8 +130,10 @@ export function createTitle({ renderer, web, words, full }) {
       })
       const edges = threads.joins.length
       // Where the card can count no further, it is without some of the finest threads.
-      for (const thread of fine) if (threads.points.length + thread[0].length < renderer.most) threads.add(...thread)
-      renderer.setScript('title', threads, { fill, under, edges })
+      for (const thread of fine) if (threads.points.length + thread[0].length + 4 < renderer.most) threads.add(...thread)
+      // One sheet over all of it, for when every letter is full.
+      const pad = 0.15 * size, sheet = threads.add([[-pad, -pad], [box.width + pad, -pad], [-pad, box.height + pad], [box.width + pad, box.height + pad]].map(metres), { bare: true })
+      renderer.setScript('title', threads, { fill: [...fill, ...[0, 1, 2, 2, 1, 3].map(i => (sheet + i) * 2)], under, edges })
 
       points = threads.points; shift = new Float32Array(points.length * 4); moved = false
       const [nx, ny] = GRID, xs = points.map(p => p[0]), ys = points.map(p => p[1]), low = [min(...xs), min(...ys)], span = [max(...xs) - low[0], max(...ys) - low[1]]
@@ -159,9 +161,9 @@ export function createTitle({ renderer, web, words, full }) {
       })
     },
     /** For the renderer: the title in the web `on`, which is a scene's web, and how much of it is tied to that. */
-    scene: (on, alpha, laid) => ({ name: 'title', now, alpha, laid, full, edge: on.edge, x: on.x, y: on.y, size: on.size, focal: on.focal, turn: on.turn, shift: moved ? shift : null }),
+    scene: (on, alpha, laid) => ({ name: 'title', now, done: full && now === FOREVER, alpha, laid, full, edge: on.edge, x: on.x, y: on.y, size: on.size, focal: on.focal, turn: on.turn, shift: moved ? shift : null }),
     /** Whether there is a letter at a point of the web, in metres. */
-    near: (x, y, reach) => points.some(p => hypot(p[0] - x, p[1] - y) < reach),
+    near: (x, y, reach) => points.some((p, i) => i < points.length - 4 && hypot(p[0] - x, p[1] - y) < reach),
     /** What the browser has to do to the text, which is still there to be read and selected, to lay it over its outlines; `depth` is that of the web. */
     transform({ x, y, size, focal, turn }, depth, down) {
       const k = size / rest.size, a = qrot(turn, [1, 0, 0]), b = qrot(turn, [0, 1, 0]), hub = qrot(turn, [0, 0, depth]), f = focal, n = v => +v.toFixed(7)

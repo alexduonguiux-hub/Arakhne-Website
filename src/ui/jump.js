@@ -14,4 +14,6 @@ export function setupJump(nav, section) {
   addEventListener('scroll', refresh, { passive: true })
   addEventListener('resize', refresh)
   update()
+  /** The page has been moved, but not by whoever reads it: that is no turning back. */
+  return () => { was = scrollY }
 }

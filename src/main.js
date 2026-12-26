@@ -19,9 +19,9 @@ addEventListener('pointerdown', () => root.classList.add('by-hand'), true)
 addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey) root.classList.remove('by-hand') }, true)
 setupMenu($('#menu'), $('.nav .nav__menu'), () => stage)
 setupTester($('.tester'))
-setupGlyphs($('.glyphs'))
 setupFaq($('.faq'))
-setupJump($('.jump'), $('.glyphs'))
+const keepOn = setupJump($('.jump'), $('.glyphs'))
+setupGlyphs($('.glyphs'), by => { keepOn(); stage?.stretch(bounds(), by) })
 answerAtOnce('.nav :is(a, button), .menu :is(a, button), .jump a, .glyphs__tabs button, .gate__quiet, .gate')
 const sound = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSound(`${import.meta.env.BASE_URL}sounds/`)
 if (sound) setupSound($('.nav__sound'), sound)
@@ -93,10 +93,10 @@ function bounds() {
   // Tester and glyphs share a stage, until the viewer comes loose at the end of the sheet.
   marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - parseFloat(getComputedStyle(glyphs).paddingBottom) - $('.glyphs__view').offsetHeight
   for (const part of parts) Object.assign(part, { from: part.element.offsetTop - 1.5 * H, to: part.element.offsetTop + part.element.offsetHeight + 0.5 * H })
-  return { H, end, marks }
+  return { H, end, marks, priceTop: price.offsetTop }
 }
 function measure() {
-  const { H, end, marks } = bounds(), W = root.clientWidth
+  const { H, end, marks, priceTop } = bounds(), W = root.clientWidth
   const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
   // Everything is measured where it comes to rest.
   title.style.transform = laid = ''
@@ -115,7 +115,7 @@ function measure() {
     canvasH: $('#stage').offsetHeight,
     held: { frame: { left: frame.left, top: frame.top - view.top, width: frame.width, height: frame.height }, view: { left: view.left, top: 0, right: view.right, bottom: high } },
     titleBox: title.getBoundingClientRect(), titleSize: parseFloat(getComputedStyle(title).fontSize),
-    priceBox: price.getBoundingClientRect(), priceTop: price.offsetTop,
+    priceBox: price.getBoundingClientRect(), priceTop,
   }
 }
 
@@ -182,9 +182,9 @@ document.fonts.ready.then(async () => {
     const refresh = () => {
       cancelAnimationFrame(queued)
       queued = requestAnimationFrame(() => {
-        // While a question unfolds the page gets longer, frame by frame, and when the bars of a phone's browser come
+        // While a question or a group of glyphs unfolds the page gets longer, frame by frame, and when the bars of a phone's browser come
         // and go the window does; everything in the page stays as it is.
-        const rest = [root.clientWidth, $('.hero .pin').offsetHeight, $('#stage').offsetHeight, devicePixelRatio, main.offsetWidth, faq.offsetTop].join()
+        const rest = [root.clientWidth, $('.hero .pin').offsetHeight, $('#stage').offsetHeight, devicePixelRatio, main.offsetWidth, glyphs.offsetTop, faq.offsetTop - glyphs.offsetHeight].join()
         if (rest === settled) stage.stretch(bounds())
         else { settled = rest; stage.resize() }
       })

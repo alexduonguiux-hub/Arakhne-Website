@@ -367,10 +367,20 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
 .glyphs__sheet { padding-top: 96px; }
 .glyphs__sheet h3 { height: 28px; display: flex; gap: 10px; align-items: center; margin-bottom: 20px; text-box: normal; }
 .glyphs__sheet h3 span { opacity: .5; }
-.glyphs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(48px, 62 * var(--u)), 1fr)); margin-bottom: 56px; border: solid; border-width: 1px 0 0 1px; }
+.glyphs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(48px, 62 * var(--u)), 1fr)); border: solid; border-width: 1px 0 0 1px; }
 /* Square by its padding: with `aspect-ratio` Safari forgets to centre the letter each time only that button is laid out anew, as under the pointer. */
 .glyphs__grid button { display: flex; justify-content: center; padding: calc(50% - .5em) 0 calc(50% - .5em - 1px); border: solid var(--ink); border-width: 0 1px 1px 0; font: var(--style) var(--weight) max(24px, 32 * var(--u))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; }
-.glyphs__grid button:focus-visible { outline-offset: -5px; }
+.glyphs__grid button:focus-visible, .glyphs__more:focus-visible { outline-offset: -5px; }
+.glyphs__sheet h3:not(:first-child) { margin-top: 56px; }
+.glyphs__rows { overflow: clip; }
+/* The rest of a long group: one more row, across all of it. */
+.glyphs__more { position: relative; display: flex; align-items: center; width: 100%; height: 45px; margin-top: -1px; padding: 0 16px; border: 1px solid var(--ink); text-box: normal; -webkit-tap-highlight-color: transparent; }
+.glyphs__more::before, .glyphs__more::after { content: ''; position: absolute; right: 16px; top: 50%; width: 15px; height: 1px; background: currentColor; transition: rotate .6s cubic-bezier(.3, 0, .1, 1); }
+.glyphs__more::after { rotate: 90deg; }
+.glyphs__more[aria-expanded='true']::after { rotate: 180deg; }
+.glyphs__more:active { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+@media (hover: hover) { .glyphs__more:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); } }
+.glyphs__sheet [hidden] { display: none; }
 
 /* Over the corner of the sheet: on to the prices, or back to the tester (src/ui/jump.js). */
 .jump { position: fixed; z-index: 4; right: var(--pad); bottom: max(24px, env(safe-area-inset-bottom) + 12px); display: grid; justify-items: end; pointer-events: none; }
@@ -516,7 +526,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .nav__sound { display: none; } /* nothing moves, so nothing sounds */
-  .menu, .nav, .jump a, .jump__arrow, .faq summary::before, .faq summary::after { transition: none; }
+  .menu, .nav, .jump a, .jump__arrow, .faq summary::before, .faq summary::after, .glyphs__more::after { transition: none; }
   .faq .text { animation: none; }
   .folds :is(.faq__q > span, .faq__q, .faq__a, .faq__a .text), .folds .faq__q::after { transition: none; }
 }

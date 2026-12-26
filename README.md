@@ -41,7 +41,7 @@ Every push to the default branch is built and put on GitHub Pages by `.github/wo
 | `src/stage/drapes.js` | The same cobwebs and loose silk, scattered over some letters of the headlines and of the menu, where they are spun along with the links; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Reads the packed model, places its joints, and opens the web as she spins it |
 | `src/stage/renderer.js` | WebGL drawing: her ink marks, and silk as threads |
-| `src/ui/` | Menu, type tester (its invitation writes itself until somebody writes there), glyph viewer and its outline drawing |
+| `src/ui/` | Menu, type tester (its invitation writes itself until somebody writes there), glyph viewer and its outline drawing (long groups of glyphs show their first rows until they are opened) |
 | `src/data/`, `public/glyphs/` | Glyph names, outlines and contours, written by `scripts/fonts.py` and `scripts/outlines.py` |
 
 ## Storyboard

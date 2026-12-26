@@ -114,6 +114,21 @@ const crawling = (L, web, goal, rate) => {
   const { s, flip } = L.walk('slant', goal, rate)
   return s < 0.01 || s > 1.98 ? null : { ...slantwise(L, web, s, flip), on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0 }
 }
+// At the end of the page she comes by now and then, across from one side and the next time back from
+// the other, at another height, by fits and starts. When the page is scrolled up she hurries off.
+const ROUND = 21, AWAY = 5, AMBLE = 0.125 // seconds from one visit to the next, the least she stays away, and metres of spider a second
+const chance = n => { const v = sin(n * 12.9898 + 4.1) * 43758.5453; return v - Math.floor(v) }
+function visit(L, web, here) {
+  const time = L.at('visit') ?? 0, n = Math.floor(time / ROUND), { w, h } = L.slant, edge = w / 2 + 0.18 * L.writer
+  const since = time - n * ROUND - AWAY - (n ? 5 * chance(n) : 0), long = min(10, (2 * edge) / L.writer / AMBLE), on = since > 0 && since < long
+  if (on || here) L.run('visit', here ? 1 : 5)
+  if (!on) return null
+  const way = n % 2 ? 1 : -1, from = lerp(-0.3, 0.34, chance(n + 50)), to = clamp(from + lerp(-0.3, 0.3, chance(n + 90)), -0.36, 0.38), bow = lerp(-0.12, 0.12, chance(n + 130))
+  const u = since / long, stops = long > 7 ? 3 : 2, q = u - (0.93 * sin(2 * PI * stops * u)) / (2 * PI * stops)
+  const at = v => [way * lerp(-edge, edge, v), h * (lerp(from, to, v) + bow * sin(PI * v))]
+  const [x, y] = at(q), [ax, ay] = at(q - 0.03), [bx, by] = at(q + 0.03)
+  return { x: web.x + x * web.size, y: web.y - y * web.size, size: web.size * L.writer, turn: atan2(bx - ax, ay - by), on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0, rapt: true }
+}
 /** `t` of the way from the viewer to the next text: the viewer leaves, the web stays where it was and grows. */
 const MIDWAY = 0.44 // how far across she is when that text has come up
 function emerge(L, t) {
@@ -140,7 +155,7 @@ function rest(L, i, q) {
     case 6: return framed(L)
     case 7: return priced(L, 0)
     case 8: return priced(L, 1, 0, 1, q)
-    case 9: return priced(L, 1, 1, 6, 1 + q)
+    case 9: return priced(L, 1, 1, 6, 1 + q, true)
     default: return {}
   }
 }
@@ -214,16 +229,18 @@ function plunge(L, t, now, stay) {
 
 // She shoots the price lines out of silk on her way to the lower right, and settles there; then she
 // crawls down off the screen (`out` = 1). The scroll starts it; from there it runs on its own clock,
-// in seconds. `q` is how long the prices have been there, and from 1 on the questions.
+// in seconds. `q` is how long the prices have been there, and from 1 on the questions;
+// `last` is true once those are all there is.
 const OVER = 1 // after the last line is written
-function priced(L, t, out = 0, rate = 1, q = 0) {
+function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
   const { begin, end } = L.bill, stay = t > 0.3
   if (q >= 1 && L.at('bill') == null) { L.start('bill', end + OVER); L.start('slant', 2) } // coming in at the end of the page
   const now = L.follow('bill', stay ? end + OVER : 0, stay ? rate : 2)
   const view = plunge(L, t, now, stay), b = L.wideWeb, asked = clamp(q - 1), done = now > end
-  const web = { x: b.x, y: b.y - 0.03 * L.H * q, size: b.size * (1 + 0.05 * q), alpha: lerp(lerp(b.alpha, 0.3, ramp(t, 0.3, 0.9)), 0.2, asked), spin: L.follow('laid', 1, 1.6) }
+  const opacity = lerp(1, 0.5, asked) // behind the questions, which are to be read
+  const web = { x: b.x, y: b.y - 0.03 * L.H * q, size: b.size * (1 + 0.05 * q), alpha: lerp(lerp(b.alpha, 0.3, ramp(t, 0.3, 0.9)), 0.2, asked) / opacity, spin: L.follow('laid', 1, 1.6) }
   const goal = lerp(MIDWAY, 1, 0.2 * ramp(t, 0, 0.3) + (stay ? 0.8 * clamp((now - 0.3) / (end - 0.3)) : 0)) + (done ? out : 0)
-  const body = crawling(L, web, goal, 0.5 * rate)
+  const body = (done && L.at('slant') > 1.98 ? visit(L, web, last) : null) ?? crawling(L, web, goal, 0.5 * rate)
   if (body) {
     // Close to, everything grows about her, and she comes to the middle.
     const { x, y } = body, by = view.size
@@ -233,7 +250,7 @@ function priced(L, t, out = 0, rate = 1, q = 0) {
     })
     Object.assign(web, { x: body.x - (x - web.x) * by, y: body.y - (y - web.y) * by, size: web.size * by })
   }
-  return { prices: now, web, body, yaw: view.yaw, pitch: view.pitch }
+  return { prices: now, web, body, opacity, yaw: view.yaw, pitch: view.pitch }
 }
 
 const transitions = [

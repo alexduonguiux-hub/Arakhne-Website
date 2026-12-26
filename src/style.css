@@ -235,11 +235,11 @@ main .cobweb { opacity: .48; }
 /* 7–8 */
 /* The alphabet stops in the middle of the screen, and the book slides up over it with the page. When it has come
    to its place, --rest from the top, the two of them leave together. main.js lets the letters fade beneath it. */
-.specimens { --book: calc(464 * var(--u)); --rest: calc(50svh - .7155 * var(--book)); overflow-x: clip; }
-.specimens__set { position: sticky; top: 0; height: 100svh; display: grid; place-items: center; align-content: center; }
+.specimens { --book: calc(464 * var(--u)); --rest: calc(50svh - .7155 * var(--book)); } /* nothing is cut off here: inside a box that does, Safari lets what is sticky tremble */
+.specimens__set { position: sticky; top: 0; height: 100svh; overflow: clip; display: grid; place-items: center; align-content: center; }
 .specimens__set .display { width: var(--measure); line-height: .93; text-align: center; overflow-wrap: anywhere; font-feature-settings: 'rclt' 0, 'zero'; }
-@media (hover: none) { .specimens__set .display { will-change: opacity; } } /* a picture of its own from the start, that never has to be drawn again while it fades */
-.specimens__book { height: 100svh; margin-top: calc(-1 * var(--rest)); padding-top: var(--rest); display: flex; flex-direction: column; align-items: center; gap: calc(32 * var(--u)); }
+@media (hover: none) { .specimens__set .display { will-change: opacity; transition: opacity .3s linear; } } /* a picture of its own from the start, that never has to be drawn again while it fades from step to step (main.js) */
+.specimens__book { isolation: isolate; /* for the silk on the cover, so that the letters are left out of it */ overflow-x: clip; height: 100svh; margin-top: calc(-1 * var(--rest)); padding-top: var(--rest); display: flex; flex-direction: column; align-items: center; gap: calc(32 * var(--u)); }
 .poster {
   position: relative;
   width: var(--book);

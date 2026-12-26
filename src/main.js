@@ -72,12 +72,15 @@ function push(scroll) {
 
 // The book slides up over the alphabet, which gives way a little and fades, as far as it is covered, until it is as
 // faint as the invitation of the tester once the caret is in it. Under a finger it only fades: there the page is moved by
-// the browser itself, ahead of any script, and letters that crept along behind it would tremble.
+// the browser itself, ahead of any script, and letters that crept along behind it would tremble. It is told of a few steps
+// only, and gets from one to the next by itself (style.css), so that a picture that comes late is not seen.
 const finger = matchMedia('(hover: none)')
 const letters = $('.specimens__set .display'), sliding = { from: 0, room: 1, way: 1, foot: 0, tall: 1, up: 0, shown: '' }
 function slide(scroll) {
   const { from, room, way, foot, tall } = sliding, gone = clamp(scroll - from, 0, way), up = (sliding.up * gone) / way
-  const covered = clamp((foot - up - (room - gone)) / tall), look = `${up.toFixed(1)} ${lerp(1, 0.1, covered).toFixed(3)}`
+  let covered = clamp((foot - up - (room - gone)) / tall)
+  if (finger.matches) covered = Math.round(covered * 4) / 4
+  const look = `${up.toFixed(1)} ${lerp(1, 0.1, covered).toFixed(3)}`
   if (look === sliding.shown) return
   sliding.shown = look
   letters.style.transform = up ? `translate3d(0, ${(-up).toFixed(1)}px, 0)` : ''

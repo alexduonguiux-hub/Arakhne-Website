@@ -99,6 +99,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .nav__mark span { margin-top: -.18em; }
   .poster .poster__letters span { margin-top: calc(-.08em - var(--room)); background-position-y: calc(.08em + var(--room) - var(--y) / 464 * 100cqw); }
 }
+/* Where lines are blocks of their own, the room above the first and below the last is taken off by reckoning (capitals are .7em
+   high): Safari takes it from the first line only until the page is laid out again, and then that one stands closer to the next. */
+.count p, .price .display, .foot__name { --line: .8em; --above: 0px; line-height: var(--line); text-box: normal; margin-block: calc(var(--above) + .32em - var(--line) / 2) calc(.38em - var(--line) / 2); }
+:is(.count p, .price .display, .foot__name)::before, :is(.count p, .price .display, .foot__name)::after { content: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .btn {
@@ -216,7 +220,7 @@ main .cobweb { opacity: .48; }
 /* Its lines are pushed in from both sides (main.js), so the screen holds still for them from before the section is reached. */
 .count.sides { --early: 42svh; height: calc(145svh + var(--early)); margin-top: calc(-1 * var(--early)); scroll-margin-top: calc(-13svh - var(--early)); }
 .count .line { display: block; }
-.count p { position: absolute; left: var(--pad); top: calc(97 * var(--u)); line-height: max(.8em, .71em + 10px); } /* small letters keep 10px between capitals (.71em) and the line above */
+.count p { position: absolute; left: var(--pad); top: calc(97 * var(--u)); }
 .count .count__end { left: auto; right: var(--pad); top: auto; bottom: calc(40 * var(--u)); text-align: right; }
 
 /* 4 */
@@ -464,7 +468,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .foot__info a { justify-self: center; }
   .foot__info a::before { inset: 0 -14px; }
 }
-.foot__name { position: relative; margin-top: calc(31 * var(--u)); font-size: calc(100cqw * 239.2 / 1432); text-align: center; white-space: nowrap; }
+.foot__name { --above: calc(31 * var(--u)); position: relative; font-size: calc(100cqw * 239.2 / 1432); text-align: center; white-space: nowrap; }
 
 /* Menu */
 .menu { position: fixed; inset: 0; overflow: hidden; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
@@ -493,7 +497,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .myth { height: 145svh; }
   .myth__text { width: calc(100% - 2 * var(--pad)); left: var(--pad); margin: 0; bottom: auto; top: 60%; translate: 0 -50%; } /* in the middle, under the spider */
   .hero__title { bottom: 32px; }
-  .count p { top: 76px; font-size: 12.4vw; }
+  .count p { --line: .78em; top: 76px; font-size: 12.4vw; }
   .count .count__end { bottom: 32px; }
   .languages { padding-top: calc(100svh - 1.6 * var(--display) - 40px); }
   .languages h3 { margin-top: 32px; }
@@ -510,7 +514,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .faq summary { padding: 18px 44px 18px 0; row-gap: 12px; }
   .faq summary .label, .faq__q { grid-column: 1 / -1; }
   .faq .text { padding: 0 44px 28px 0; }
-  .foot__name { margin-top: 35px; font-size: calc(100cqw / 3.715); line-height: .79; }
+  .foot__name { --line: .79em; --above: 35px; font-size: calc(100cqw / 3.715); }
   .foot__name span { display: block; margin: 0 -.09em; } /* a little wider than the column: the foot of the A stands out into the margin */
   .specimens { --book: min(78vw, (100svh - 230px) * .68); }
   .specimens__book { gap: 24px; }
@@ -523,7 +527,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .price li { padding: 22px 0; }
   .price li:not(.note) { justify-content: space-between; }
   .price .end .display { margin-left: auto; }
-  .price .display { font-size: min(var(--display), (100vw - 2 * var(--pad) - 84px) / 5.24); line-height: .84; } /* “Complete” and a button fill the line */
+  .price .display { font-size: min(var(--display), (100vw - 2 * var(--pad) - 84px) / 5.24); --line: .84em; } /* “Complete” and a button fill the line */
   .price .display span { display: block; }
   .price .note { gap: 32px; }
   .price__all { width: 100%; justify-content: center; }

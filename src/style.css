@@ -214,7 +214,7 @@ main .cobweb { opacity: .48; }
 /* Its lines are pushed in from both sides (main.js), so the screen holds still for them from before the section is reached. */
 .count.sides { --early: 42svh; height: calc(145svh + var(--early)); margin-top: calc(-1 * var(--early)); scroll-margin-top: calc(-13svh - var(--early)); }
 .count .line { display: block; }
-.count p { position: absolute; left: var(--pad); top: calc(97 * var(--u)); }
+.count p { position: absolute; left: var(--pad); top: calc(97 * var(--u)); line-height: max(.8em, .71em + 10px); } /* small letters keep 10px between capitals (.71em) and the line above */
 .count .count__end { left: auto; right: var(--pad); top: auto; bottom: calc(40 * var(--u)); text-align: right; }
 
 /* 4 */

@@ -401,8 +401,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
 
     swing.by = body ? body.swung || 0 : null
 
-    // Colours turn in about half a second, whatever the scroll does.
-    const goal = tone(i, t), ease = colour && !reduced ? 1 - exp(-dt * 8) : 1
+    // Colours turn in about half a second, whatever the scroll does. Flying over the page they hardly
+    // turn at all, or the dark part would be a flash.
+    const flying = dt && !jump ? ramp(Math.abs(scrollAt - previous) / view.H / dt, 6, 15) : 0 // screens a second
+    const goal = tone(i, t), ease = colour && !reduced ? 1 - exp(-dt * (8 - 7 * flying)) : 1
     colour = goal.map((v, k) => (colour && Math.abs(v - colour[k]) > 0.4 ? lerp(colour[k], v, ease) : v))
     night += ((isNight(goal) ? 1 : 0) - night) * ease
     picture.night = lerp(night, 1, picture.dark ?? 0)

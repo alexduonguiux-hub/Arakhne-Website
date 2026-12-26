@@ -291,6 +291,14 @@ html { touch-action: pan-y pinch-zoom; }
 .tester__field:empty { text-wrap: balance; }
 .tester__field:empty::before { display: inline; content: attr(data-placeholder); }
 .tester__field:empty:focus::before { opacity: .1; }
+/* Until then it writes itself, caret and all. What is still to come is there already, unseen, so that the lines stay where they are. */
+.tester__field.writing:empty::before { content: attr(data-written); }
+.tester__field.writing:empty::after { display: inline; content: attr(data-rest); color: transparent; }
+/* The caret stands in front of what is to come, or behind the last letter. */
+.tester__field.writing:empty::after, .tester__field.written:empty::before { background: linear-gradient(var(--ink), var(--ink)) .035em 62% / .02em 66% no-repeat; }
+.tester__field.written:empty::before { padding-right: .055em; margin-right: -.055em; background-position: 100% 62%; }
+.tester__field.waiting:empty::before, .tester__field.waiting:empty::after { animation: caret 1.1s steps(1) infinite; }
+@keyframes caret { 50% { background-size: 0 66%; } }
 .tester__controls {
   position: absolute;
   inset: auto var(--pad) 40px;

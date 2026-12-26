@@ -6,6 +6,7 @@ import { setupFaq } from './ui/faq.js'
 import { setupJump } from './ui/jump.js'
 import { setupSound } from './ui/sound.js'
 import { answerAtOnce } from './ui/tap.js'
+import { setupCoast } from './ui/coast.js'
 import { greet } from './ui/gate.js'
 import { createSound } from './stage/sound.js'
 import { clamp, easeOut, lerp, ramp } from './stage/math.js'
@@ -23,6 +24,7 @@ setupFaq($('.faq'))
 const keepOn = setupJump($('.jump'), $('.glyphs'))
 setupGlyphs($('.glyphs'), by => { keepOn(); stage?.stretch(bounds(), by) })
 answerAtOnce('.nav :is(a, button), .menu :is(a, button), .jump a, .glyphs__tabs button, .gate__quiet, .gate')
+setupCoast()
 const sound = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSound(`${import.meta.env.BASE_URL}sounds/`)
 if (sound) setupSound($('.nav__sound'), sound)
 

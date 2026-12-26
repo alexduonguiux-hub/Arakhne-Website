@@ -5,7 +5,7 @@ import { setupGlyphs } from './ui/glyphs.js'
 import { setupSound } from './ui/sound.js'
 import { greet } from './ui/gate.js'
 import { createSound } from './stage/sound.js'
-import { clamp, lerp, ramp } from './stage/math.js'
+import { clamp, easeOut, lerp, ramp } from './stage/math.js'
 
 const $ = s => document.querySelector(s)
 const root = document.documentElement
@@ -36,11 +36,41 @@ for (const node of [...title.childNodes]) {
   }))
 }
 
+// The numbers come in from both sides, line after line. What hangs on them is on the last line of each text.
+const count = $('.count'), sides = []
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+  count.classList.add('sides')
+  for (const text of count.querySelectorAll('p')) {
+    const lines = [document.createElement('span')]
+    for (const node of [...text.childNodes]) node.nodeName === 'BR' ? lines.push(document.createElement('span')) : lines.at(-1).append(node)
+    lines.forEach(line => (line.className = 'line'))
+    text.replaceChildren(...lines)
+    sides.push({ text, lines, from: sides.length ? 1 : -1, shown: [] })
+  }
+}
+const pushing = { from: 0, to: 1 }
+function push(scroll) {
+  const p = clamp((scroll - pushing.from) / (pushing.to - pushing.from))
+  for (const { text, lines, from, wide, shown } of sides) lines.forEach((line, i) => {
+    const last = lines.length - 1, x = +(from * wide * (1 - easeOut(clamp((p - (0.3 * i) / last) / 0.7)))).toFixed(1)
+    if (shown[i] === x) return
+    shown[i] = x
+    for (const element of i === last ? [line, ...text.querySelectorAll('.cobweb')] : [line]) element.style.transform = x ? `translate3d(${x}px, 0, 0)` : ''
+  })
+}
+
 function measure() {
   const W = root.clientWidth, H = $('.hero .pin').offsetHeight, end = root.scrollHeight - innerHeight
   const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
   const span = el => [Math.min(el.offsetTop, end), Math.min(Math.max(el.offsetTop, el.offsetTop + el.offsetHeight - H), end)]
+  // Everything is measured where it comes to rest.
+  for (const side of sides) {
+    for (const element of side.text.children) element.style.transform = ''
+    Object.assign(side, { wide: side.text.offsetWidth + parseFloat(getComputedStyle(side.text)[side.from < 0 ? 'left' : 'right']), shown: [] })
+  }
   const marks = [[0, 0], [hero.offsetHeight - H, hero.offsetHeight - H], ...sections.map(span)]
+  marks[2][0] -= parseFloat(getComputedStyle(count).marginTop) // it is on the screen before its time
+  Object.assign(pushing, { from: marks[2][0] - 0.4 * H, to: marks[2][0] + 0.12 * H })
   marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - H // tester and glyphs share an empty stage
   const heroTop = title.offsetTop
   rise = heroTop - (portrait ? 84 : 90 * u)
@@ -61,6 +91,7 @@ const themeColor = $('meta[name=theme-color]')
 function onFrame({ scroll, tone, title: lift, prices, rules }) {
   const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
   poster.style.transform = wait ? `translate3d(0, ${wait.toFixed(2)}px, 0)` : ''
+  push(scroll)
   title.style.transform = lift ? `translate3d(0, ${(-lift * rise).toFixed(2)}px, 0)` : ''
   priceLines.forEach((line, i) => {
     const opacity = prices[i] >= 1 ? '' : prices[i].toFixed(2)
@@ -108,6 +139,8 @@ document.fonts.ready.then(async () => {
     // The page reads without the spider; colours fall back to the CSS ones.
     console.error(error)
     root.dataset.stage = 'off'
+    count.classList.remove('sides')
+    sides.length = 0
     show()
   }
 })

@@ -213,8 +213,10 @@ export function createDrapes(words) {
         motion.step(dt)
         if (!shown) continue
         // The veils are pulled through the air by the scroll.
-        const { top } = d.canvas.getBoundingClientRect(), far = d.topAt == null || Math.abs(top - d.topAt) > 900 ? 0 : top - d.topAt
-        d.topAt = top
+        const { top, left } = d.canvas.getBoundingClientRect(), aside = d.topAt == null ? 0 : left - d.leftAt, far = d.topAt == null || Math.abs(top - d.topAt) > 900 ? 0 : top - d.topAt
+        d.topAt = top; d.leftAt = left
+        // Pushed along with its line, it trails behind.
+        if (aside && !still && d !== inHand && d.home !== nav) motion.kick(0, 0, clamp((-aside / d.em) * METRES, -0.05, 0.05), 0, 0.3)
         const airy = !still && dt > 0 && d.wisps.step(dt, -far / dt / max(300, d.em * WIDTH))
         // Every other frame will do, and the cobwebs take turns; in still air silk drifts so slowly that every fourth is plenty.
         const idle = !d.stale && !airy

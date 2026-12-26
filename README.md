@@ -47,7 +47,7 @@ npm run build
 | – | Opening | swings down and shoots the hero title out of silk, contour by contour |
 | 0 | Hero | when the title is whole the camera moves round her in one slow arc and her web opens under her; she takes hold of it, cuts the thread at her tail and strolls about on it |
 | 0 → 1 | Hero | comes down with her web and crawls off it to the lower left while the title climbs |
-| 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame |
+| 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame; the numbers are pushed in from both sides, line after line |
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |
 | 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |

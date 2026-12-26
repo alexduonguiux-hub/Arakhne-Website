@@ -217,11 +217,11 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * lerp(1, 0.45, held * (body ? body.planted : 1))),
       qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * lerp(1, 0.4, held)))
     const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size)
-    const spun = (web, motion) => web && { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open: model.webOpening(web.spin, new Float32Array(header.groups)), fit: FIT, turn: tilt, motion, clip: web.clip, soft: web.soft, laid: 0 }
+    const spun = (web, motion) => web && { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open: model.webOpening(web.spin, new Float32Array(header.groups)), fit: FIT, turn: tilt, motion, clip: web.clip, soft: web.soft, edge: web.edge, laid: 0 }
     scene.web = spun(web, motion)
     if (picture.plate && title.on) {
       // Part of the web, as soon as there is one.
-      const { x, y, size } = picture.plate, on = { x, y, size, focal: lens(size), turn: qmix([0, 0, 0, 1], tilt, picture.tied) }
+      const { x, y, size } = picture.plate, on = { x, y, size, focal: lens(size), turn: qmix([0, 0, 0, 1], tilt, picture.tied), edge: web?.edge }
       title.ride(silk)
       scene.title = title.scene(on, picture.inked ?? 1, picture.tied)
       if (scene.web) scene.web.laid = 1

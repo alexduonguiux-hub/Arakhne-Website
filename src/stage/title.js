@@ -26,7 +26,7 @@ export function createTitle({ renderer, web, words, full }) {
     // The body first, all the way round.
     for (const { points, along } of runs) {
       const heavy = wave(), faint = wave(), sway = wave(), last = points.length - 1
-      lay(off(points, i => em * 0.0022 * sway(along[i]) * (i && i < last ? 1 : 0)), along, { wide: i => 0.95 + 0.26 * heavy(along[i]), alpha: i => 0.84 + 0.14 * faint(along[i]) }, true)
+      lay(full ? points : off(points, i => em * 0.0022 * sway(along[i]) * (i && i < last ? 1 : 0)), along, { wide: i => 0.95 + 0.26 * heavy(along[i]), alpha: i => 0.84 + 0.14 * faint(along[i]) }, true)
     }
     for (const { points, along } of runs) {
       const last = points.length - 1, from = along[0], side = along[last] - from, closed = runs.length === 1
@@ -96,7 +96,7 @@ export function createTitle({ renderer, web, words, full }) {
       const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
       end = script.end + 2.3
       const woven = weave({
-        lines: script.lines, em: size,
+        lines: script.lines, em: size, firm: full,
         threads: web.threads.map(({ line, spoke }) => ({ spoke, line: line.map(pixels) })).filter(({ line }) => line.some(close)),
         gaps: web.gaps.map(({ inner, outer }) => ({ inner: inner.map(pixels), outer: outer.map(pixels) })).filter(({ inner, outer }) => inner.some(close) || outer.some(close)),
         lay(line, look) { const from = script.end + 0.8 + 1.1 * random(); threads.add(line.map(metres), { alpha: typeof look.alpha === 'function' ? i => FAINT * look.alpha(i) : FAINT * look.alpha, wide: look.wide * wide, tag: i => [from + (0.35 * i) / line.length, FOREVER] }) },
@@ -121,16 +121,17 @@ export function createTitle({ renderer, web, words, full }) {
         }
         spin(runs, size, random, (points, along, look, body) => {
           const thick = typeof look.wide === 'function' ? i => (look.wide(i) + woven.knot(n, along[i])) * wide : look.wide * wide
-          const thread = [points.map(metres), { ...look, wide: thick, pull: i => { const [x, y] = woven.drag(n, along[i]), k = (full ? 0.7 : 1) / plate.size; return [x * k, -y * k] }, tag: i => [line.from + (line.time * clamp(along[i], 0, long)) / long, script.done[line.word]] }]
+          const thread = [points.map(metres), { ...look, wide: thick, pull: i => { const [x, y] = woven.drag(n, along[i]); return [x / plate.size, -y / plate.size] }, tag: i => [line.from + (line.time * clamp(along[i], 0, long)) / long, script.done[line.word]] }]
           if (!body) return fine.push(thread)
           // What hides the web is the contour itself.
           const from = threads.add(...thread)
           for (let i = max(first + 1, from); i < threads.points.length - 1; i++) fill.push(first * 2, i * 2, i * 2 + 2)
         })
       })
+      const edges = threads.joins.length
       // Where the card can count no further, it is without some of the finest threads.
       for (const thread of fine) if (threads.points.length + thread[0].length < renderer.most) threads.add(...thread)
-      renderer.setScript('title', threads, { fill, under })
+      renderer.setScript('title', threads, { fill, under, edges })
 
       points = threads.points; shift = new Float32Array(points.length * 4); moved = false
       const [nx, ny] = GRID, xs = points.map(p => p[0]), ys = points.map(p => p[1]), low = [min(...xs), min(...ys)], span = [max(...xs) - low[0], max(...ys) - low[1]]
@@ -158,7 +159,7 @@ export function createTitle({ renderer, web, words, full }) {
       })
     },
     /** For the renderer: the title in the web `on`, which is a scene's web, and how much of it is tied to that. */
-    scene: (on, alpha, laid) => ({ name: 'title', now, alpha, laid, full, x: on.x, y: on.y, size: on.size, focal: on.focal, turn: on.turn, shift: moved ? shift : null }),
+    scene: (on, alpha, laid) => ({ name: 'title', now, alpha, laid, full, edge: on.edge, x: on.x, y: on.y, size: on.size, focal: on.focal, turn: on.turn, shift: moved ? shift : null }),
     /** Whether there is a letter at a point of the web, in metres. */
     near: (x, y, reach) => points.some(p => hypot(p[0] - x, p[1] - y) < reach),
     /** What the browser has to do to the text, which is still there to be read and selected, to lay it over its outlines; `depth` is that of the web. */

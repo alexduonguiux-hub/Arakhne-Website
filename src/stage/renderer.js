@@ -70,6 +70,7 @@ attribute vec2 aTag;     // web: its group; text: when it is laid, when it is ab
 attribute vec2 aShift;   // how far it has been pulled there, metres
 attribute vec3 aLaid;    // where the web and the title are tied together: how far it is drawn aside, and how much fainter it is
 uniform float uLaid;
+uniform vec4 uEdge;     // over how much of the screen it thins out toward the sides, the top and the bottom, and how much of it is left there
 varying vec4 vLine;      // distance from the middle, half the width, strength, age
 varying float vFull;     // how far the letter it belongs to has filled in
 #ifdef WEB
@@ -81,6 +82,7 @@ float gather(float x, float k){ return abs(x) <= .155 ? x : sign(x)*(.155 + (abs
 #else
 uniform float uNow;
 uniform float uStay;     // how much of the threads is left when the text has filled in
+uniform float uEven;     // whether they are then no more than its smooth edge
 #endif
 vec4 seat(vec2 at, float f){
   vec2 p = at*uUnit*f;
@@ -107,9 +109,15 @@ void main(){
   vec2 way = (ahead.xy/ahead.w - here.xy/here.w)*uScreen.xy;
   way /= max(length(way), 1e-6);
   wide *= uWide.x;
+#ifndef WEB
+  wide = mix(wide, 1., vFull*uEven);
+  a = mix(a, .4*uAlpha, vFull*uEven);
+#endif
   float half_ = max(.5, .5*wide), reach = (half_ + 1.)*aPlace.z*uWide.y;
+  vec2 part = vec2(here.x/here.w + 1., 1. - here.y/here.w)*.5, seen = part*uScreen.xy;
+  a *= mix(uEdge.w, 1., smoothstep(0., uEdge.x, min(part.x, 1. - part.x))*smoothstep(0., uEdge.y, part.y)*smoothstep(0., uEdge.z, 1. - part.y));
 #ifdef WEB
-  vec2 seen = vec2(here.x/here.w + 1., 1. - here.y/here.w)*.5*uScreen.xy, near = min(seen - uClip.xy, uClip.zw - seen);
+  vec2 near = min(seen - uClip.xy, uClip.zw - seen);
   a *= smoothstep(0., uSoft, min(near.x, near.y));
 #endif
   gl_Position = f < .009 ? vec4(2., 2., 2., 1.) : here + vec4(vec2(-way.y, way.x)*reach*2./uScreen.xy*here.w, 0., 0.);
@@ -206,6 +214,7 @@ export function createRenderer(gl, model, web) {
   gl.clearColor(0, 0, 0, 0)
 
   let ink = [0, 0, 0], frame = [0, 0, 1]
+  const WHOLE = [1e-3, 1e-3, 1e-3, 1] // silk that is as strong at the edges of the screen as in the middle
 
   /** Makes a program ready for silk that lies on `on` ({ x, y, size, focal, turn, alpha }); `unit` turns its measures into metres. */
   function begin(program, on, unit, thick) {
@@ -220,6 +229,7 @@ export function createRenderer(gl, model, web) {
     gl.uniform1f(program.u.uAhead, 3 / (size * unit))
     gl.uniform3fv(program.u.uInk, ink)
     gl.uniform1f(program.u.uFlat, 0)
+    gl.uniform4fv(program.u.uEdge, on.edge ?? WHOLE)
   }
   /** Its threads; `shift` is how far each of their corners has been pulled. */
   function hold(program, kept, shift, laid = 0) {
@@ -248,11 +258,13 @@ export function createRenderer(gl, model, web) {
     if (!kept || script.alpha <= 0.002) return
     begin(text, script, script.unit ?? 1, 1)
     gl.uniform1f(text.u.uNow, script.now)
-    gl.uniform1f(text.u.uStay, !kept.fill ? 0 : script.full ? 0.3 : 1)
+    gl.uniform1f(text.u.uStay, kept.fill && !script.full ? 1 : 0)
+    gl.uniform1f(text.u.uEven, 0)
     hold(text, kept, script.shift, script.laid)
     if (kept.fill) {
       // First what comes under the letters, then a hole for each, or ink where they are to be full, then its outline.
       gl.drawElements(gl.TRIANGLES, kept.under, COUNT, 0)
+      gl.uniform4fv(text.u.uEdge, WHOLE)
       gl.uniform2f(text.u.uWide, 1, 0)
       gl.uniform1f(text.u.uFlat, script.alpha ?? 1)
       gl.uniform1f(text.u.uNow, 1e6)
@@ -281,7 +293,14 @@ export function createRenderer(gl, model, web) {
       gl.uniform1f(text.u.uNow, script.now)
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, kept.joins)
     }
-    const from = kept.under ?? 0
+    // Letters that are full keep their contours, as an edge and nothing else, and none of the silk about them.
+    let from = kept.under ?? 0
+    if (kept.fill && script.full) {
+      gl.uniform1f(text.u.uEven, 1)
+      gl.drawElements(gl.TRIANGLES, kept.edges - from, COUNT, from * BYTES)
+      gl.uniform1f(text.u.uEven, 0)
+      from = kept.edges
+    }
     gl.drawElements(gl.TRIANGLES, kept.count - from, COUNT, from * BYTES)
   }
 
@@ -301,15 +320,15 @@ export function createRenderer(gl, model, web) {
     /** The most points a text can have. */
     most: long ? 1e6 : 32767,
     /**
-     * Keeps a text as threads. `under` is how many of its joins come before the letters, and `fill`
-     * the triangles that cover them, fan by fan, if they are to hide what is behind.
+     * Keeps a text as threads. `under` is how many of its joins come before the letters, `edges` how many
+     * there are with the contours themselves, and `fill` the triangles that cover them, fan by fan, if they are to hide what is behind.
      */
-    setScript(name, threads, { fill, under } = {}) {
+    setScript(name, threads, { fill, under, edges } = {}) {
       const kept = (scripts[name] = strands(threads, scripts[name]))
       if (!fill) return
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, (kept.fill ??= gl.createBuffer()))
       gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Joins.from(fill), gl.STATIC_DRAW)
-      Object.assign(kept, { under, filled: fill.length })
+      Object.assign(kept, { under, edges, filled: fill.length })
     },
     /** How far each corner of the web is drawn aside where it is tied to the title, in metres, and how much fainter it is there. */
     setWeave(laid) { upload(orb.laid, laid, gl.STATIC_DRAW) },

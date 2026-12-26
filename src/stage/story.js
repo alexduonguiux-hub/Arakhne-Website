@@ -15,6 +15,7 @@ const BIG = 1.035 // on the dark web she is drawn a touch larger than the silk
 const deg = PI / 180
 // How strong her web is behind each part of the page. It is there to be felt; the text is there to be read.
 const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.1, questions: 0.05 }
+const EDGE = [0.36, 0.17, 0.36, 0.05] // the web of the hero thins out toward the sides, the top and the bottom, over so much of the screen, to so much of it
 const ALONE = 0.55 // and how much of that is left once she has walked out of the picture
 const leaving = (L, walk, from, to) => ramp(L.at(walk) ?? to, from, to)
 const between = (a, b, t) => {
@@ -202,7 +203,7 @@ function stroll(L, away) {
 function hero(L, t, gone = 0) {
   const { b, turned, near, hold, planted, cut, spin, snip, flung } = burst(L, t), e = glide(t), p = L.plate, climbed = 0.78 * t + 0.22 * t * t
   const plate = { x: p.x + 0.02 * L.W * turned * (1 - e), y: p.y - climbed * L.rise - gone, size: p.size * (1 + 0.03 * near) }
-  const web = b > 0.3 ? { ...plate, spin, hold, alpha: FAINT.hero } : null
+  const web = b > 0.3 ? { ...plate, spin, hold, alpha: FAINT.hero, edge: EDGE } : null
   const { s, flip } = L.walk('hero', gone ? 1 + clamp(gone / (0.55 * L.H)) : glide(clamp((t - 0.06) / 0.94)), gone ? 0.62 : 0.34), path = heroWalk(L, plate, s, flip)
   const round = stroll(L, s), still = 1 - ramp(s, 0, 0.35)
   return {

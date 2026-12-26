@@ -18,9 +18,10 @@ const toward = (a, b) => { const d = hypot(b[0] - a[0], b[1] - a[1]) || 1; retur
 /**
  * `lines` are contours (`path`, and the `word` and `glyph` they belong to), `threads` the strands of the
  * web ({ line, spoke }), `gaps` what is between its rings, `em` the size of the type.
+ * `firm`: the letters are not pulled out of shape; whatever is tied to them comes to them as they are.
  * `lay(points, look)` is called for every thread there is to be besides those of the web.
  */
-export function weave({ lines, threads, gaps, em, lay }) {
+export function weave({ lines, threads, gaps, em, firm, lay }) {
   const ctx = document.createElement('canvas').getContext('2d')
   let seed = 71
   const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647
@@ -180,6 +181,7 @@ export function weave({ lines, threads, gaps, em, lay }) {
   }
   /** How far the threads that are tied to it pull a contour out at `s`. */
   function drag({ along, pulls }, s) {
+    if (firm) return [0, 0]
     const long = along.at(-1)
     let x = 0, y = 0
     for (const { s: at, v } of pulls) {

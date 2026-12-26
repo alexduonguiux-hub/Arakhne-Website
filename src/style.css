@@ -187,7 +187,13 @@ html { touch-action: pan-y pinch-zoom; }
   margin-left: calc(var(--measure) / -2);
   text-align: center;
   will-change: transform;
+  text-box: normal;
 }
+/* Trimmed by hand, from the metrics of the font: as its words fade in one by one, browsers lay the
+   title out again and lose the text-box trim, and the first line and all the cobwebs would jump. */
+.hero__title::before, .hero__title::after { content: ''; display: table; }
+.hero__title::before { margin-bottom: -.08em; }
+.hero__title::after { margin-top: -.02em; }
 
 /* 3 */
 .count { height: 130svh; }

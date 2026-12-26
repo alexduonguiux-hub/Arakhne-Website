@@ -55,7 +55,8 @@ def outline(font, shaper, text):
 if __name__ == '__main__':
     out.mkdir(exist_ok=True)
     jobs = [(w, i) for w in WEIGHTS for i in (False, True)]
-    if not all(file(*j).exists() for j in jobs):
+    newest = max(f.stat().st_mtime for f in source.glob('ZenArakhne-*'))
+    if not all(file(*j).exists() and file(*j).stat().st_mtime > newest for j in jobs):
         with ProcessPoolExecutor(4) as pool: list(pool.map(cut, jobs))
     fonts = {}
     lines = json.loads((here / 'lines.json').read_text())

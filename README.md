@@ -43,7 +43,7 @@ npm run build
 |---|---|---|
 | – | Opening | swings down and shoots the hero title out of silk, contour by contour |
 | 0 → 1 | Hero | runs down the thread, spins the web (Weave), walks off to the lower left while the title climbs |
-| 1 → 2 | 927 glyphs | the camera moves into the web, she leaves the frame |
+| 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame |
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |
 | 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |

@@ -14,7 +14,7 @@ export const CYCLE = 0.257 // metres of thread to one unit of `phase`
 const BIG = 1.035 // on the dark web she is drawn a touch larger than the silk
 const deg = PI / 180
 // How strong her web is behind each part of the page. It is there to be felt; the text is there to be read.
-const FAINT = { hero: 0.44, night: 0.56, specimens: 0.3, viewer: 0.22, wide: 0.3, prices: 0.22, questions: 0.12 }
+const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.15, questions: 0.085 }
 const between = (a, b, t) => {
   const out = {}
   for (const k in a) out[k] = lerp(a[k], b[k], t)

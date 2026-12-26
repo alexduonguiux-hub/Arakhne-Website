@@ -183,7 +183,7 @@ html { touch-action: pan-y pinch-zoom; }
 
 /* Old cobwebs over the headlines (src/stage/drapes.js) */
 .cobweb { position: absolute; pointer-events: none; }
-main .cobweb { opacity: .7; }
+main .cobweb { opacity: .48; }
 .loading .cobweb { visibility: visible; }
 .languages h2, .specimens__set .display { position: relative; }
 
@@ -405,6 +405,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .menu nav { position: relative; display: flex; flex-direction: column; align-items: flex-start; font-size: min(var(--display), 11.8svh); }
 .menu nav a { padding: .06em 0 .04em; }
 .menu nav :is(a, .cobweb) { transition: opacity .2s; }
+.menu nav .cobweb { opacity: .65; }
 /* With the stage running, the canvas moves in here and the links are written in silk (src/stage/menu.js). */
 .menu.spinning { background: none; opacity: 1; transition: none; }
 .menu.spinning::backdrop { background: none; }

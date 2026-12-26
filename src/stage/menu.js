@@ -107,7 +107,7 @@ export function createMenu({ renderer, canvas, hang }) {
         // She keeps her feet on the web, and her tail turns up.
         body = { ...body, thread: lerp(body.thread, 1, held), turn: lerp(body.turn, level, held), line: grown < 1 && back ? grown * (1 - back) : grown }
       }
-      if (web) web = { ...web, alpha: min(web.alpha, lerp(web.alpha, 0.2, dark)) }
+      if (web) web = { ...web, alpha: min(web.alpha, lerp(web.alpha, 0.14, dark)) }
       if (body) {
         aim += ((middle == null || body.on !== 'thread' ? 0 : ((middle - body.x) / L.W) * 0.3) - aim) * 0.07
         body = { ...body, busy: max(body.busy || 0, writing * (1 - 0.5 * body.planted)), lean: (body.lean || 0) + aim }

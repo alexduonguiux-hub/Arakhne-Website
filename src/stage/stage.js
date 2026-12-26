@@ -14,6 +14,7 @@ import { priceStrokes } from './letters.js'
 import { createHang, STARTLE } from './hang.js'
 import { createWhims, gesture } from './whims.js'
 import { LEGS, bend } from './legs.js'
+import { SLIP } from '../ui/tap.js'
 import { BURST, CUTTING, CYCLE, frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, easeOut, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
 
@@ -526,8 +527,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     if (held?.id !== e.pointerId) return
     held.release()
     if (held.on === 'silk') sound?.release(e.clientX)
-    if (e.type === 'pointerup' && held.moved < 5) held.tap?.()
-    if (held.moved >= 5) pulled = e.timeStamp
+    const slip = e.pointerType === 'mouse' ? 5 : SLIP
+    if (e.type === 'pointerup' && held.moved < slip) held.tap?.()
+    if (held.moved >= slip) pulled = e.timeStamp
     held = null
     cursor('')
   }

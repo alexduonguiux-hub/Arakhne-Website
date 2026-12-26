@@ -367,6 +367,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 
 /* Over the corner of the sheet: on to the prices, or back to the tester (src/ui/jump.js). */
 .jump { position: fixed; z-index: 4; right: var(--pad); bottom: max(24px, env(safe-area-inset-bottom) + 12px); display: grid; justify-items: end; pointer-events: none; }
+@media (hover: none) { .jump { bottom: calc(env(safe-area-inset-bottom) + 52px); } } /* a touch lower down only brings up the bar of Safari */
 .jump a { grid-area: 1 / 1; height: 40px; padding: 0 14px; gap: 12px; opacity: 0; translate: 0 12px; visibility: hidden; transition: opacity .25s, translate .35s cubic-bezier(.2, .8, .2, 1), visibility 0s .25s; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .jump a + a { translate: 0 -12px; }
 .jump.is-on:not(.is-back) a:first-child, .jump.is-on.is-back a + a { opacity: 1; translate: 0; visibility: visible; pointer-events: auto; transition-delay: 0s; }
@@ -466,7 +467,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .glyphs__tabs button { padding: 0 calc(7px - .125em) 0 7px; font-size: 12px; }
   .glyphs__large { margin: 12px 0; }
   .glyphs__sheet { padding-top: 32px; }
-  .glyphs__toast { left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 52px); } /* clear of the button */
+  .glyphs__toast { left: 50%; bottom: calc(env(safe-area-inset-bottom) + 104px); } /* clear of the button */
   .faq { padding-top: 96px; }
   .faq h2 { margin-bottom: 32px; }
   .faq summary { padding: 18px 44px 18px 0; row-gap: 12px; }

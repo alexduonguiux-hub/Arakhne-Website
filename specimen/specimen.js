@@ -1,22 +1,13 @@
 import glyphs from '../src/data/glyphs.json'
-import { drape, drawThread, drawWeb, hangOver, know, node, seat, shapeOf, sheet, trace, weaveIn } from './silk.js'
-import { drawSpider } from './spider.js'
+import { CREAM, INK, old, spider } from './cover.js'
+import { drape, drawThread, drawWeb, know, node, seat, shapeOf, sheet, trace, weaveIn } from './silk.js'
 
 const $ = (query, from = document) => from.querySelector(query), $$ = (query, from = document) => [...from.querySelectorAll(query)]
 const make = (html, tag = 'div') => { const e = document.createElement(tag); e.innerHTML = html; return e }
-const CREAM = '#edebe6', MINT = '#c2deda', INK = '#121212'
+const MINT = '#c2deda'
 const pages = $$('.page'), outlines = await (await fetch('./.build/outlines.json')).json()
 know(outlines)
 const look = page => (page.matches('.night') ? { ink: CREAM, paper: INK, bite: 0.9 } : { ink: INK, paper: page.matches('.mint') ? MINT : CREAM })
-
-/** Puts her on a page, her middle at x, y, `size` px to the metre; answers with where her thread leaves her. */
-function spider(page, x, y, size, shot = {}, { sharp = 2.4, opacity = 1 } = {}) {
-  const { url, side, tip } = drawSpider({ size: Math.round(size * sharp), night: page.matches('.night, .cover') ? 1 : 0, ...shot }), img = new Image()
-  img.className = 'spider'; img.alt = ''; img.src = url
-  Object.assign(img.style, { left: `${x}px`, top: `${y}px`, width: `${side * size}px`, opacity })
-  page.append(img)
-  return [x + tip[0] * size, y + tip[1] * size]
-}
 
 // ── Text that comes from data.
 for (const p of $$('[data-line]')) p.textContent = outlines[p.dataset.line].text
@@ -80,17 +71,7 @@ if (location.search === '?grid') for (const p of $$('[data-line]')) { const page
 const { cobwebs } = await import('./cobwebs.js')
 for (const [id, spots] of Object.entries(cobwebs)) lay(id, spots)
 
-// 1 and 23: the old book. Bare letters on black, a spider under them, cobwebs over everything.
-function old(page, letters, sheets, her, mirror) {
-  const under = sheet(page, 'silk paper'), W = 1920, H = 1080, id = `bare${pages.indexOf(page)}`, flip = mirror ? { transform: `translate(${W} 0) scale(-1 1)` } : {}
-  const picture = (name, more = {}) => node('image', { href: `./.build/${name}.jpg`, width: W, height: H, preserveAspectRatio: 'none', ...flip, ...more })
-  under.append(picture('ink'))
-  if (her) her()
-  const over = sheet(page), d = letters.map(([line, x, y, em]) => trace(outlines[line].glyphs, x, y, em / 2000)).join('')
-  over.style.zIndex = 4
-  over.append(node('defs', {}, node('clipPath', { id }, node('path', { d }))), node('g', { 'clip-path': `url(#${id})` }, picture('bare')))
-  hangOver(over, sheets, W, d, { ink: CREAM, paper: INK, bite: 1 })
-}
+// 1 and 23: the old book.
 {
   const page = pages[0], em = 616, F = 1080 / 1920
   old(page, [['S', 104, 508], ['P', 540, 508], ['E', 976, 508], ['C', 1396, 508], ['I', 196, 1016], ['M', 452, 1016], ['E', 1064, 1016], ['N', 1424, 1016]].map(l => [...l, em]), [
@@ -106,7 +87,7 @@ function old(page, letters, sheets, her, mirror) {
     { a: [[0.98, 0], [0.62, 0]], b: [[1, 0.02], [1, 0.34]], pull: [1, 0], bow: 0.34, dense: 1, seed: 17 },
     { a: [[0, 0.02], [0, 0.2]], b: [[0.02, 0], [0.26, 0]], pull: [0, 0], bow: 0.36, dense: 0.5, seed: 29 },
     { a: [[0, F - 0.02], [0, 0.34]], b: [[0.02, F], [0.24, F]], pull: [0, F], bow: 0.33, dense: 0.55, seed: 41 },
-  ], null, true)
+  ], null, { mirror: true })
   const tip = spider(page, 1130, 905, 640, { hang: { at: 4.2, busy: 0.3 } }, { sharp: 4 })
   drawThread($$('.silk', page).at(-1), [1130, 657], tip, { ink: CREAM })
 }

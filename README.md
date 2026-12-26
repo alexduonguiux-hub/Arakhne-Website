@@ -104,6 +104,8 @@ It prints how many glyphs, ligatures, contextual alternatives and characters the
 
 `specimen/Zen-Arakhne-Specimen.pdf`: 23 pages, 16:9. Its pages are `specimen/index.html`, which draws the spider and all silk with the modules in `src/stage/`: she is a picture, the webs and cobwebs are vector threads, and the text is live text. `cobwebs.js` says where cobwebs hang, and `lines.json` holds the big lines they hang on.
 
+`specimen/Zen-Arakhne-Thumbnail.jpg` is the cover as a square, 2160 × 2160 px, from `specimen/thumbnail.html`. The same command makes both.
+
 ```bash
 node specimen/build.mjs
 ```

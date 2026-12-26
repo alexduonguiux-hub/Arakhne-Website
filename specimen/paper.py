@@ -1,14 +1,16 @@
-"""The old paper of the cover: the recipe of scripts/paper.py (the poster of the site) for a wide sheet.
+"""The old paper of the cover: the recipe of scripts/paper.py (the poster of the site) for a wide sheet,
+or for a square one, the thumbnail: `python3 paper.py square`.
 
 Two pictures of one sheet go into specimen/.build/: ink.jpg, printed black and worn, for the ground,
 and bare.jpg, yellowed and soiled in the folds, for the letters. build.mjs runs it (needs numpy and pillow).
 """
+import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
-W, H = 2560, 1440
+NAME, W, H = ('-square', 1620, 1620) if 'square' in sys.argv else ('', 2560, 1440)
 OUT = Path(__file__).parent / '.build'
 INK, PAPER, DIRT, AGE = (np.array(c, float) for c in ([18, 18, 18], [222, 214, 196], [74, 62, 46], [206, 184, 140]))
 BARE = np.array([237, 235, 230], float)
@@ -154,6 +156,6 @@ bare = lay(bare, DIRT, np.maximum(np.clip(0.75 * soil, 0, 0.75), 0.22 * step(1.9
 
 OUT.mkdir(parents=True, exist_ok=True)
 for name, picture, quality in (('ink', ink, 84), ('bare', bare, 82)):
-    file = OUT / f'{name}.jpg'
+    file = OUT / f'{name}{NAME}.jpg'
     Image.fromarray(np.clip(picture, 0, 255).astype(np.uint8)).save(file, quality=quality, subsampling=0, optimize=True)
     print(file.name, W, H, file.stat().st_size // 1024, 'KB')

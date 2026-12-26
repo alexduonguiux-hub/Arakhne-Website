@@ -79,6 +79,7 @@ export function shapeOf(element, page) {
 export const trace = (glyphs, x, y, k) => glyphs.flatMap(([, , contours]) => contours.map(c => c.map((p, i) => `${i ? (p.length > 2 ? 'Q' : 'L') : 'M'}${p.map((v, j) => px(j % 2 ? y - v * k : x + v * k)).join(' ')}`).join('') + 'Z')).join('')
 let outlines = {}
 export const know = data => { outlines = data }
+export const outline = name => outlines[name].glyphs
 
 /** Something for cobweb.js and wisps.js to draw on, that keeps what they draw. Its `sides` are what lies on the letters and what lies beside them. */
 function recorder(width, height) {

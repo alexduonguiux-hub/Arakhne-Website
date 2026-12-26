@@ -1,0 +1,142 @@
+@font-face { font-family: 'Zen Arakhne'; font-weight: 400; src: url('./.build/ZenArakhne-400.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 500; src: url('./.build/ZenArakhne-500.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 600; src: url('./.build/ZenArakhne-600.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 700; src: url('./.build/ZenArakhne-700.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 400; font-style: italic; src: url('./.build/ZenArakhne-400i.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 500; font-style: italic; src: url('./.build/ZenArakhne-500i.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 600; font-style: italic; src: url('./.build/ZenArakhne-600i.ttf'); }
+@font-face { font-family: 'Zen Arakhne'; font-weight: 700; font-style: italic; src: url('./.build/ZenArakhne-700i.ttf'); }
+@font-face { font-family: 'ZenDS'; src: url('/fonts/ZenDS-label.woff2'); }
+
+@page { size: 1920px 1080px; margin: 0; }
+:root { --cream: #edebe6; --mint: #c2deda; --night: #121212; --side: 40px; }
+*, ::before, ::after { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; font: 400 28px/1.12 'Zen Arakhne'; font-feature-settings: 'rclt' 0; text-rendering: geometricPrecision; color: var(--ink); }
+h1, h2, p, ul { margin: 0; padding: 0; font: inherit; }
+ul { list-style: none; }
+a { color: inherit; text-decoration: none; }
+
+/* A page, with its four corners: whose it is, what it is, who made it and how far on we are. */
+.page { --bg: var(--cream); --ink: var(--night); --dim: rgb(18 18 18 / .42); --rule: rgb(18 18 18 / .28); position: relative; width: 1920px; height: 1080px; overflow: hidden; break-after: page; background: var(--bg); color: var(--ink); }
+.page:last-child { break-after: auto; }
+.mint { --bg: var(--mint); }
+.night { --bg: var(--night); --ink: var(--cream); --dim: rgb(237 235 230 / .5); --rule: rgb(237 235 230 / .3); }
+.label, .chip, .corner { font: 400 14px/1.3 'ZenDS'; letter-spacing: .125em; text-transform: uppercase; }
+.corner { position: absolute; z-index: 4; line-height: 14px; }
+.corner--name { left: var(--side); top: 40px; }
+.corner--what { right: var(--side); top: 40px; }
+.corner--who { left: var(--side); bottom: 36px; }
+.corner--page { right: var(--side); bottom: 36px; }
+.silk { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; pointer-events: none; color: var(--ink); }
+.spider { position: absolute; z-index: 3; translate: -50% -50%; }
+.italic { font-style: italic; }
+.italic i { font-style: normal; }
+.caps { text-transform: uppercase; }
+.centre { text-align: center; }
+.right { text-align: right; }
+.chip { display: block; font-size: 12px; font-style: normal; color: var(--dim); }
+
+/* 1, 24: one old sheet, printed black, with the letters left bare. */
+.cover { --bg: #121212; --ink: var(--cream); }
+.cover__note { position: absolute; left: 60px; bottom: 146px; z-index: 5; writing-mode: vertical-rl; rotate: 180deg; font-size: 21px; line-height: 1.05; text-transform: uppercase; }
+.cover__note--name { left: auto; right: 56px; top: 78px; bottom: auto; rotate: 0deg; }
+.back__foot { position: absolute; z-index: 5; left: 196px; right: 196px; bottom: 72px; display: grid; grid-template-columns: 1fr 1fr; align-items: end; font-size: 32px; line-height: 1.12; }
+.back__foot p:last-child { text-align: right; }
+
+/* 2 */
+.title h1 { position: absolute; inset: 636px 0 auto; text-align: center; font-size: 132px; line-height: 1; }
+.title__facts { position: absolute; left: 0; right: 0; bottom: 110px; display: flex; justify-content: center; gap: 72px; }
+
+/* 3, 4 */
+.info aside { position: absolute; left: var(--side); top: 116px; width: 372px; bottom: 92px; display: flex; flex-direction: column; gap: 24px; font-size: 25px; line-height: 1.1; }
+.info aside .label { font-size: 12px; color: var(--dim); margin-bottom: 7px; }
+.info aside dl { margin: 0; display: grid; grid-template-columns: 1fr auto; font-size: 21px; line-height: 1.24; }
+.info aside dt, .info aside dd { margin: 0; }
+.info aside dd { text-align: right; color: var(--dim); }
+.styles, .features { position: absolute; left: 520px; right: var(--side); top: 116px; bottom: 92px; display: grid; grid-auto-rows: 1fr; }
+.styles > div, .features > div { position: relative; border-top: 1px solid var(--rule); }
+.features .label { font-size: 12px; color: var(--dim); }
+.weight { position: absolute; left: 0; top: 12px; font-size: 21px; line-height: 1; color: var(--dim); font-weight: 400; }
+.weight + .weight { left: auto; right: 0; }
+.styles p { position: absolute; bottom: 42px; font-size: 156px; line-height: .8; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.styles p.italic { right: 0; }
+.features > div { display: grid; grid-template-columns: 210px repeat(2, minmax(0, 1fr)); align-items: center; }
+.features .label { position: static; align-self: start; padding-top: 14px; line-height: 1.5; }
+.features p { font-size: 62px; line-height: 1; white-space: nowrap; }
+.features p:nth-child(2) { color: var(--dim); }
+.features p:last-child { text-align: right; }
+
+/* 5, 6 */
+.set { font-size: 28px; line-height: 1; }
+.set > div { position: absolute; left: var(--side); right: var(--side); top: 112px; }
+.set section { display: grid; grid-template-columns: 170px 1fr; padding: 6px 0 6px; border-top: 1px solid var(--rule); }
+.set .label { font-size: 11px; color: var(--dim); padding-top: 8px; }
+.set p { display: grid; grid-template-columns: repeat(auto-fill, 29.8px); line-height: 30.5px; font-feature-settings: 'rclt' 0, 'calt' 0; }
+.set p span { text-align: center; white-space: pre; }
+.set p.wide { grid-template-columns: repeat(auto-fill, 43.9px); font-feature-settings: 'rclt' 0; }
+.set p.contextual { grid-template-columns: repeat(auto-fill, 50.5px); }
+
+/* 7, 8 */
+.pairs > div { position: absolute; inset: 104px var(--side) 82px; display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); grid-template-rows: repeat(7, 1fr); }
+.pairs > div span { display: grid; place-content: center; font-size: 92px; line-height: 1; }
+
+/* 9 */
+.art__caption { position: absolute; z-index: 4; left: 0; right: 0; bottom: 36px; line-height: 14px; text-align: center; }
+.art__caption span { background: var(--bg); padding: 4px 14px; }
+
+/* 10, 14, 18, 22 */
+.giant { text-align: center; }
+.giant p { position: absolute; left: 0; right: 0; line-height: 1; white-space: nowrap; font-size: 256px; }
+.giant--caps p { font-size: 296px; }
+
+/* 11, 19 */
+.layout__head { position: absolute; left: var(--side); top: 112px; white-space: nowrap; line-height: 1; }
+.layout__row { position: absolute; left: var(--side); right: var(--side); display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px; }
+.layout__row .chip { margin-bottom: 16px; }
+.layout__row--big { font-size: 62px; line-height: 1; text-wrap: balance; }
+.layout__row--text { font-size: 25.5px; line-height: 1.22; gap: 64px; }
+#layout .layout__row--big { top: 350px; }
+#layout .layout__row--text { top: 752px; }
+#layout-vi .layout__row--text { top: 124px; }
+#layout-vi .layout__row--big { top: 408px; }
+.layout__last { position: absolute; left: 0; right: 0; bottom: 92px; margin: auto; width: 1640px; text-align: center; font-size: 100px; line-height: 1.04; text-wrap: balance; }
+
+/* 12 */
+.shout p { position: absolute; left: 0; right: 0; text-align: center; white-space: nowrap; line-height: 1; font-weight: 700; font-style: italic; font-size: 424px; }
+
+/* 13 */
+.anatomy .label { position: absolute; font-size: 12px; line-height: 14px; z-index: 4; }
+.measure { position: absolute; font-size: 20px; line-height: 14px; }
+
+/* 15 */
+.facts__text { position: absolute; left: var(--side); right: var(--side); font-size: 84px; line-height: .9; text-align: center; text-wrap: balance; }
+.facts__text:first-child { top: 116px; }
+.facts__text:last-of-type { bottom: 96px; }
+.facts ul { position: absolute; left: var(--side); right: var(--side); top: 458px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 56px; }
+.facts li { border-top: 1px solid var(--rule); padding-top: 18px; font-size: 25px; line-height: 1.14; }
+.facts b { display: block; font-weight: 400; font-size: 168px; line-height: .8; text-box: trim-both cap alphabetic; margin-bottom: 24px; }
+
+/* 16 */
+.parts > div { position: absolute; left: var(--side); right: var(--side); border-top: 1px solid var(--rule); height: 178px; }
+.parts p { position: absolute; left: -4px; bottom: 22px; font-size: 194px; font-weight: 700; line-height: .8; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.parts > div span { position: absolute; left: 1320px; right: 0; top: 14px; font-size: 38px; line-height: 1.04; }
+
+.plan { position: absolute; left: 960px; top: 0; width: 260px; height: 178px; }
+
+/* 17 */
+.woven p { position: absolute; left: 0; right: 0; top: 270px; text-align: center; font-size: 452px; line-height: 1; white-space: nowrap; color: transparent; }
+
+/* 20 */
+.verse p { position: absolute; left: 0; right: 0; top: 246px; text-align: center; font-size: 124px; line-height: 1.12; }
+.verse__from { position: absolute; left: 0; right: 0; bottom: 124px; text-align: center; font-size: 40px; line-height: 1; color: var(--dim); }
+
+/* 21 */
+.languages h2 { position: absolute; left: 0; right: 0; top: 110px; text-align: center; font-size: 300px; line-height: .8; }
+.languages h2 span { display: block; }
+.languages__list { position: absolute; left: var(--side); right: var(--side); bottom: 84px; font-size: 24px; line-height: 1.16; text-align: center; }
+
+/* 23: the back of the same sheet. */
+.old { --bg: #ddd3bd; }
+.old p { position: absolute; left: 64px; right: 64px; top: 116px; font-size: 118px; line-height: .885; text-align: center; }
+.old .paper { position: absolute; inset: 0; width: 100%; height: 100%; }

@@ -4,3 +4,5 @@ dist
 *.log
 # Source model: kept out of the repository, see README
 model/*.glb
+# What specimen/build.mjs makes on the way to the PDF
+specimen/.build

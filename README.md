@@ -99,3 +99,13 @@ python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2
 ```
 
 It prints how many glyphs, ligatures, contextual alternatives and characters the font has, for the numbers in `index.html`. The folder holds `ZenArakhne-Regular.otf`, `-Medium`, `-Bold` and their italics; the glyph viewer shows their nodes and handles.
+
+## Specimen PDF
+
+`specimen/Zen-Arakhne-Specimen.pdf`: 24 pages, 16:9. Its pages are `specimen/index.html`, which draws the spider and all silk with the modules in `src/stage/`: she is a picture, the webs and cobwebs are vector threads, and the text is live text. `cobwebs.js` says where cobwebs hang, and `lines.json` holds the big lines they hang on.
+
+```bash
+node specimen/build.mjs
+```
+
+It needs Playwright with Chromium, and `pip install fonttools brotli uharfbuzz skia-pathops numpy pillow pikepdf`. What it makes on the way, static fonts among them, stays in `specimen/.build/`, out of the repository.

@@ -23,8 +23,8 @@ export function setupMenu(dialog, opener, stage) {
     const link = e.target.closest('a[href^="#"]')
     if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return
     const target = document.querySelector(link.hash)
-    // Between the tester, the glyphs and what follows them there is nothing but glyphs; and the mark takes the page all the way back.
-    if (link.closest('.jump') || link.hash === '#top') { e.preventDefault(); return glide(target, () => history.pushState(null, '', link.hash)) }
+    // The buttons that are always there take the page along: the floating one, the mark and “Buy now”.
+    if (link.closest('.jump, .nav')) { e.preventDefault(); return glide(target, () => history.pushState(null, '', link.hash)) }
     const far = Math.abs(target.getBoundingClientRect().top) > innerHeight * 3
     if (!far && !dialog.open) return
     // A long way off, cut there: gliding would flash through every scene on the way.

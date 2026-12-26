@@ -30,7 +30,7 @@ if (sound) setupSound($('.nav__sound'), sound)
 const sections = ['.count', '.myth', '.languages', '.specimens', '.tester', '.thread', '.price', '.faq'].map($)
 const title = $('.hero__title'), hero = $('.hero'), glyphs = $('.glyphs'), poster = $('.poster'), price = $('.price')
 const priceLines = [...price.querySelectorAll('.display')], priceRows = [...price.querySelectorAll('li')].map(element => ({ element }))
-let rise = 0, below = 0, posterFrom = 0
+let rise = 0
 
 // The title in words, so each can take over from its silk when it is finished.
 const words = []
@@ -68,6 +68,18 @@ function push(scroll) {
   })
 }
 
+// The book slides up over the alphabet, which gives way a little and fades, as far as it is covered, until it is as
+// faint as the invitation of the tester once the caret is in it.
+const letters = $('.specimens__set .display'), sliding = { from: 0, room: 1, way: 1, foot: 0, tall: 1, up: 0, shown: '' }
+function slide(scroll) {
+  const { from, room, way, foot, tall } = sliding, gone = clamp(scroll - from, 0, way), up = (sliding.up * gone) / way
+  const covered = clamp((foot - up - (room - gone)) / tall), look = `${up.toFixed(1)} ${lerp(1, 0.1, covered).toFixed(3)}`
+  if (look === sliding.shown) return
+  sliding.shown = look
+  letters.style.transform = up ? `translate3d(0, ${(-up).toFixed(1)}px, 0)` : ''
+  letters.style.opacity = covered ? lerp(1, 0.1, covered).toFixed(3) : ''
+}
+
 // The glyph viewer and the frame of its guides, where they are on the screen right now.
 const guides = () => ({ frame: $('.glyphs__large').getBoundingClientRect(), view: $('.glyphs__view').getBoundingClientRect() })
 
@@ -96,9 +108,9 @@ function measure() {
   const heroTop = title.offsetTop
   // On a tall screen it stays about the middle, with its web all around it.
   rise = heroTop - (portrait ? Math.max(84, 0.42 * (H - title.offsetHeight)) : 90 * u)
-  // The poster waits under the fold until the page starts to move, then catches up.
-  posterFrom = $('.specimens').offsetTop
-  below = Math.max(0, H - $('.poster-slot').offsetTop)
+  // The alphabet waits in the middle for the book, which comes to rest a little above it.
+  const room = letters.parentElement.offsetHeight, tall = letters.offsetHeight, book = $('.specimens__book')
+  Object.assign(sliding, { from: $('.specimens').offsetTop, room, way: room - parseFloat(getComputedStyle(book).paddingTop), foot: (room + tall) / 2, tall, up: 98 * u })
   return {
     W, H, u, portrait, end, marks, heroTop, rise,
     canvasH: $('#stage').offsetHeight,
@@ -121,8 +133,7 @@ const parts = [...document.querySelectorAll('main > section')].map(element => ({
 let ground = null
 const themeColor = $('meta[name=theme-color]')
 function onFrame({ scroll, tone, title: lift, prices, rules }) {
-  const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
-  poster.style.transform = wait ? `translate3d(0, ${wait.toFixed(2)}px, 0)` : ''
+  slide(scroll)
   push(scroll)
   if (!root.classList.contains('woven')) title.style.transform = lift ? `translate3d(0, ${(-lift * rise).toFixed(2)}px, 0)` : ''
   priceLines.forEach((line, i) => {

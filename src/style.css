@@ -227,16 +227,16 @@ main .cobweb { opacity: .48; }
 .languages .text { width: min(100%, 1190 * var(--u)); margin: 0 auto; text-wrap: wrap; }
 
 /* 7–8 */
-.specimens { padding-bottom: 24svh; overflow-x: clip; }
-.specimens__set { height: 100svh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(64 * var(--u)); }
+/* The alphabet stops in the middle of the screen, and the book slides up over it with the page. When it has come
+   to its place, --rest from the top, the two of them leave together. main.js lets the letters fade beneath it. */
+.specimens { --book: calc(464 * var(--u)); --rest: calc(50svh - .7155 * var(--book)); overflow-x: clip; }
+.specimens__set { position: sticky; top: 0; height: 100svh; display: grid; place-items: center; align-content: center; }
 .specimens__set .display { width: var(--measure); line-height: .93; text-align: center; overflow-wrap: anywhere; font-feature-settings: 'rclt' 0, 'zero'; }
-.poster-slot {
-  width: calc(464 * var(--u));
-  margin: calc(290.5 * var(--u) - 50svh) auto 0;
-  scroll-margin-top: calc(50svh - 341 * var(--u));
-}
+.specimens__book { height: 100svh; margin-top: calc(-1 * var(--rest)); padding-top: var(--rest); display: flex; flex-direction: column; align-items: center; gap: calc(32 * var(--u)); }
 .poster {
   position: relative;
+  width: var(--book);
+  flex: none;
   container-type: inline-size;
   aspect-ratio: 464 / 682.05;
   background: var(--night) 0 0 / 100% 100%;
@@ -477,7 +477,6 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .count .count__end { bottom: 32px; }
   .languages { padding-top: calc(100svh - 1.6 * var(--display) - 40px); }
   .languages h3 { margin-top: 32px; }
-  .specimens__set { gap: 40px; }
   .glyphs { z-index: 1; grid-template-columns: 1fr; gap: 0; } /* under the stage: the viewer has a ground of its own, and the web is seen on it */
   .glyphs__view { z-index: 1; height: max(56svh, 352px); padding: 74px 0 16px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: var(--bg); border-bottom: 1px solid; }
   @container (width >= 345px) { .glyphs__tabs i { display: block; } }
@@ -494,7 +493,8 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .foot { padding-top: 120px; }
   .foot__name { margin-top: 32px; text-align: left; text-indent: -.035em; font-size: calc(100cqw / 3.79); line-height: .84; }
   .foot__name span { display: block; text-indent: 0; }
-  .poster-slot { width: 78vw; margin-top: -14svh; scroll-margin-top: calc(50svh - 57vw); }
+  .specimens { --book: min(78vw, (100svh - 230px) * .68); }
+  .specimens__book { gap: 24px; }
   .tester__controls { gap: 14px 20px; inset: auto var(--pad) 28px; }
   .tester__controls label { width: 100%; }
   .tester__controls input { flex: 1; }

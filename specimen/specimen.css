@@ -88,7 +88,8 @@ a { color: inherit; text-decoration: none; }
 /* 10, 14, 18, 22 */
 .giant { text-align: center; }
 .giant p { position: absolute; left: 0; right: 0; line-height: 1; white-space: nowrap; font-size: 256px; }
-.giant--caps p { font-size: 296px; }
+/* The tail of Q goes 46 px under the line: the lines stand far enough apart for it. */
+.giant--caps p { font-size: 252px; }
 
 /* 11, 19 */
 .layout__head { position: absolute; left: var(--side); top: 112px; white-space: nowrap; line-height: 1; }

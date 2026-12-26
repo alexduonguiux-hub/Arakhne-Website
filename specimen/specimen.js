@@ -58,7 +58,7 @@ for (const e of $$('[data-fit]')) { e.style.fontSize = '100px'; e.style.display 
 
 /** Lines one under the other: the capitals, or the ascenders, of the first at `top`, and `pitch` from one to the next. */
 const stack = (page, top, pitch) => $$('p', page).forEach((p, i) => { const size = parseFloat(getComputedStyle(p).fontSize); p.style.top = `${top + i * pitch - (0.5 + (2120 - 600) / 4000 - 0.7) * size}px` })
-stack($('#giant'), 132, 229); stack($('#giant-italic'), 132, 229); stack($('#caps'), 122, 226); stack($('#caps-italic'), 122, 226); stack($('#shout'), 190, 414)
+stack($('#giant'), 132, 229); stack($('#giant-italic'), 132, 229); stack($('#caps'), 112.6, 250); stack($('#caps-italic'), 112.6, 250); stack($('#shout'), 190, 414)
 $$('#parts > div').forEach((row, i) => { row.style.top = `${112 + i * 180}px` })
 
 // ── The four corners, and her way along the thread between two of them.

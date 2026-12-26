@@ -32,14 +32,17 @@ export function createWisps(tatters = POSTER, seed = 97) {
   let laid = 0
   tatters.forEach(({ a, b, tie, ribs, long, off }, n) => {
     const random = dice(seed + n * 61), first = at.length / 2, lean = random() * 6.3
+    // Ribs at any distance from one another: here it has gathered, there it is torn open.
+    const gaps = Array.from({ length: max(0, ribs - 1) }, () => 0.25 + random() ** 2 * 2.2), whole = gaps.reduce((sum, g) => sum + g, 0)
+    const along = r => (ribs > 1 ? gaps.slice(0, r).reduce((sum, g) => sum + g, 0) / whole : 0)
     const tops = Array.from({ length: ribs }, (_, r) => {
-      const u = ribs > 1 ? r / (ribs - 1) : 0, place = tie?.(u)
+      const u = along(r), place = tie?.(u)
       if (place) ties.push([first + r * (ROWS + 1), place])
       return place ? place() : [mix(a[0], b[0], u), mix(a[1], b[1], u)]
     })
     for (let r = 0; r < ribs; r++) {
-      const u = ribs > 1 ? r / (ribs - 1) : 0, [x, y] = tops[r], span = r ? hypot(x - tops[r - 1][0], y - tops[r - 1][1]) : 0
-      const reach = long * (ribs > 1 ? (0.55 + 0.45 * random()) * (0.75 + 0.25 * sin(PI * u)) : 1) / ROWS
+      const u = along(r), [x, y] = tops[r], span = r ? hypot(x - tops[r - 1][0], y - tops[r - 1][1]) : 0
+      const reach = long * (ribs > 1 ? (0.35 + 0.65 * random()) * (0.75 + 0.25 * sin(PI * u)) : 1) / ROWS
       for (let j = 0; j <= ROWS; j++) {
         const me = at.length / 2
         at.push(x + off * reach * j, y + reach * j * 0.9); held.push(j === 0); push.push(off); beat.push(lean + r * 0.55)
@@ -63,14 +66,16 @@ export function createWisps(tatters = POSTER, seed = 97) {
       run.from = (v - floor(v)) * (1 - LAY)
       return run
     }
+    // Most threads keep to a few of the ribs.
+    const heavy = [0, 1, 2].map(() => random() * (ribs - 1)), rib = () => (random() < 0.3 ? random() * (ribs - 1) : clamp((heavy[floor(random() * 3)] + (random() + random() - 1) * 0.9) / max(1, ribs - 1)) * (ribs - 1))
     const last = ribs - 1, shade = k => Math.round(k * 10) / 10
     if (!last) { lay(0, 0, 0, ROWS, 0.6, 0.6); lay(0, 0, 0, ROWS * 0.7, 0.3, 0.4); motes.push([[first + ROWS - 1, first + ROWS - 1, 0, 1, 0, 0], 0.9, 0.5]); return }
     // Haze where the sheet is still thick, then threads down it, slack ones across, and dust.
-    for (let i = 0; i < ribs * 2; i++) { const r = random() * last; lay(r, 0, r, ROWS * (0.35 + 0.35 * random()), 0.022, 14) }
+    for (let i = 0; i < ribs * 2; i++) { const r = rib(); lay(r, 0, r, ROWS * (0.15 + 0.55 * random() ** 1.5), 0.02, [8, 14, 20][i % 3]) }
     for (let r = 0; r < ribs; r++) lay(r, 0, r, ROWS, shade(0.3 + 0.2 * random()), 0.6)
-    for (let i = 0; i < ribs * 5; i++) { const r = random() * last, from = random() ** 2 * 4; lay(r, from, r + (random() - 0.5) * 1.4, min(ROWS, from + 3 + random() * 7), shade(0.12 + random() * 0.3), 0.42) }
-    for (let i = 0; i < last * 6; i++) { const r = random() * last, row = random() ** 1.4 * 9; lay(r, row, r + 0.8 + random() * 1.8, row + (random() - 0.5) * 1.6, shade(0.12 + random() * 0.26), 0.42, 0.3 + random() * 1.6) }
-    for (let i = 0; i < ribs * 3; i++) { const row = random() ** 1.3 * ROWS, run = lay(random() * last, row, random() * last, min(ROWS, row + random()), 0.1, 0.4); motes.push([run.slice(24, 30), 0.35 + random() ** 3 * 0.9, 0.25 + random() * 0.4]) }
+    for (let i = 0; i < ribs * 5; i++) { const r = rib(), from = random() ** 2 * 4; lay(r, from, r + (random() - 0.5) * 1.4, min(ROWS, from + 3 + random() * 7), shade(0.12 + random() * 0.3), 0.42) }
+    for (let i = 0; i < last * 6; i++) { const r = rib(), row = random() ** 1.4 * 9; lay(r, row, r + 0.8 + random() * 1.8, row + (random() - 0.5) * 1.6, shade(0.12 + random() * 0.26), 0.42, 0.3 + random() * 1.6) }
+    for (let i = 0; i < ribs * 3; i++) { const row = random() ** 1.3 * ROWS, run = lay(rib(), row, rib(), min(ROWS, row + random()), 0.1, 0.4); motes.push([run.slice(24, 30), 0.35 + random() ** 3 * 0.9, 0.25 + random() * 0.4]) }
   })
 
   const n = at.length / 2, now = Float32Array.from(at), was = Float32Array.from(at)

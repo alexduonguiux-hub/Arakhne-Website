@@ -68,8 +68,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
 
   const drapes = createDrapes(words)
 
-  const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let view = { W: 0, H: 0, dpr: 1, soft: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
+  const still = matchMedia('(prefers-reduced-motion: reduce)'), finger = matchMedia('(hover: none)')
+  let view = { W: 0, H: 0, dpr: 1, soft: 1 }, L = null, scrollAt = null, page = 0, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
   let gone = false, tail = null, colour = null, night = 0, flare = 0, shown = null, sway = 0, going = 0, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0, by: null }
@@ -104,7 +104,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   const at = key => paces[key]?.s
   const start = (key, s) => { paces[key] = { s, v: 0, back: 0, idle: 0 } }
 
-  let slow = false, late = 0
+  // On a phone only the title is worth all of its pixels; past it they are better spent on keeping up with the finger.
+  let slow = false, late = 0, titled = true
+  const fineness = () => (slow || (finger.matches && !titled) ? view.soft : view.sharp)
   function sharpen(dpr) {
     view.dpr = dpr
     canvas.width = Math.round(view.W * dpr)
@@ -118,8 +120,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     // screen, and on a coarse one two each way for every one, or its hairlines come out thick and stepped.
     // Cobwebs and the poster, and a card that falls behind, make do with fewer.
     const real = devicePixelRatio || 1, among = m.W * m.canvasH, soft = min(real, 2, Math.sqrt(5.2e6 / among))
-    view = { ...m, soft }
-    sharpen(slow ? soft : max(soft, min(real < 1.25 ? 2 * real : real, 3, Math.sqrt(9.2e6 / among))))
+    view = { ...m, soft, sharp: max(soft, min(real < 1.25 ? 2 * real : real, 3, Math.sqrt(9.2e6 / among))) }
+    sharpen(fineness())
     poster.resize(soft)
     drapes.layout(soft)
     menu.layout()
@@ -236,7 +238,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
       title.ride(silk)
       scene.title = title.scene(on, picture.inked ?? 1, picture.tied)
       if (scene.web) scene.web.laid = 1
-      scene.laid = title.transform(on, header.center[2], max(0, scrollY - view.marks[1][1]))
+      scene.laid = title.transform(on, header.center[2], max(0, page - view.marks[1][1]))
     }
     if (body) {
       if (web && motion.awake) {
@@ -277,8 +279,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     const took = last ? now - last : 16, dt = min(0.05, took / 1000)
     last = now
     // Slow for a second or so, not just once: fewer pixels from here on.
-    late = took > 36 ? late + min(took, 300) : max(0, late - 0.5 * took)
-    if (late > 1000 && !slow) { slow = true; sharpen(view.soft) }
+    late = took > 24 ? late + min(took, 300) : max(0, late - took)
+    if (late > 1000) slow = true
     step(dt)
   }
 
@@ -322,11 +324,12 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     if (!reduced) clock += dt
     menu.step(dt)
     // Behind the menu everything stays as it was.
-    const target = menu.on && scrollAt != null ? scrollAt : clamp(scrollY, 0, view.end)
+    page = scrollY // asked once, before anything is changed: later it would cost the browser a layout
+    const target = menu.on && scrollAt != null ? scrollAt : clamp(page, 0, view.end)
     const jump = scrollAt == null || Math.abs(target - scrollAt) > view.H * 6, previous = jump ? target : scrollAt
-    // Follow the page closely; jump when it moves by several screens at once.
+    // Follow the page closely, and a finger closer still, or the picture drags behind it; jump when it moves by several screens at once.
     if (jump) paces = {}
-    scrollAt = reduced || jump ? target : previous + (target - previous) * (1 - exp(-dt * 13))
+    scrollAt = reduced || jump ? target : previous + (target - previous) * (1 - exp(-dt * (finger.matches ? 34 : 13)))
     if (Math.abs(target - scrollAt) < 0.05) scrollAt = target
     Object.assign(tempo, { dt: menu.on ? 0 : dt, instant: reduced || tempo.settling })
 
@@ -407,6 +410,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     if (poster.step(dt, { still: reduced })) blank = false
     webNow = picture.web && picture.web.alpha > 0.03 && picture.web.spin > 0.97 ? picture.web : null
     if (webNow) webNow.titled = Boolean(picture.plate)
+    titled = Boolean(picture.plate)
+    if (view.dpr !== fineness()) sharpen(fineness())
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
       shown = null
@@ -426,7 +431,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
         })
       }
       if (opening && intro.on && scene.tip) spray('title', title.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
-      if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - scrollY)
+      if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - page)
       if (menu.on && menu.script && scene.tip) spray('menu', menu.script, menu.now, 0, 0)
       if (webNow) webNow.turn = scene.web.turn
       if (scene.laid) onTitle(scene.laid)
@@ -545,7 +550,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   return {
     resize,
     /** Only the end of the page has moved. */
-    stretch() { const { marks, end } = measure(); Object.assign(view, { marks, end }) },
+    stretch({ marks, end }) { Object.assign(view, { marks, end }) },
     openMenu(dialog) {
       menu.open(dialog, shown, view)
       step(0) // the canvas has just moved in the page

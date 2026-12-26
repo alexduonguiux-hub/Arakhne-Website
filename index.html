@@ -13,8 +13,11 @@
 <link rel="preload" href="/fonts/ZenArakhne-wght.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/ZenDS-label.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-// The opening plays only for someone arriving at the top; if anything stalls, the page shows itself.
-(r=>{r.classList.add('js');if(!location.hash&&scrollY<40&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('loading');setTimeout(()=>r.dataset.stage||r.classList.remove('loading'),15000)}})(document.documentElement)
+// The opening plays for someone arriving at the top, or reloading; if anything stalls, the page shows itself.
+(r=>{r.classList.add('js');
+/* Reloaded, the page begins at the beginning, wherever it was, and opens as it did the first time. */
+let again=false;try{again=performance.getEntriesByType('navigation')[0]?.type==='reload'&&!document.wasDiscarded;history.scrollRestoration=again?'manual':'auto';addEventListener('pagehide',()=>{history.scrollRestoration='auto'});if(again){history.replaceState(null,'',location.pathname+location.search);const top=()=>scrollTo({top:0,behavior:'instant'});top();addEventListener('pageshow',top,{once:true})}}catch{}
+if((again||!location.hash&&scrollY<40)&&!matchMedia('(prefers-reduced-motion: reduce)').matches){r.classList.add('loading');setTimeout(()=>r.dataset.stage||r.classList.remove('loading'),15000)}})(document.documentElement)
 </script>
 <link rel="stylesheet" href="/src/style.css">
 <script type="module" src="/src/main.js"></script>
@@ -140,6 +143,11 @@
     <footer class="label">© 2026 Đìzai Studio<br>Version 1.000</footer>
   </section>
 </main>
+
+<nav class="jump" aria-label="On from the glyphs">
+  <a class="btn btn--solid" href="#price"><span class="label">Pricing</span><span class="label jump__arrow" aria-hidden="true">→</span></a>
+  <a class="btn btn--solid" href="#tester"><span class="label jump__arrow" aria-hidden="true">→</span><span class="label">Tester</span></a>
+</nav>
 
 <dialog class="menu" id="menu" aria-label="Menu">
   <button class="label nav__menu" type="button">Close</button>

@@ -3,6 +3,7 @@ import { setupMenu } from './ui/menu.js'
 import { setupTester } from './ui/tester.js'
 import { setupGlyphs } from './ui/glyphs.js'
 import { setupFaq } from './ui/faq.js'
+import { setupJump } from './ui/jump.js'
 import { setupSound } from './ui/sound.js'
 import { greet } from './ui/gate.js'
 import { createSound } from './stage/sound.js'
@@ -12,10 +13,14 @@ const $ = s => document.querySelector(s)
 const root = document.documentElement
 
 let stage = null
+// A menu that is opened by hand puts the focus on its first button all the same. That is no news to a hand.
+addEventListener('pointerdown', () => root.classList.add('by-hand'), true)
+addEventListener('keydown', e => { if (!e.metaKey && !e.ctrlKey && !e.altKey) root.classList.remove('by-hand') }, true)
 setupMenu($('#menu'), $('.nav .nav__menu'), () => stage)
 setupTester($('.tester'))
 setupGlyphs($('.glyphs'))
 setupFaq($('.faq'))
+setupJump($('.jump'), $('.glyphs'))
 const sound = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSound(`${import.meta.env.BASE_URL}sounds/`)
 if (sound) setupSound($('.nav__sound'), sound)
 
@@ -64,22 +69,28 @@ function push(scroll) {
 // The glyph viewer and the frame of its guides, where they are on the screen right now.
 const guides = () => ({ frame: $('.glyphs__large').getBoundingClientRect(), view: $('.glyphs__view').getBoundingClientRect() })
 
-function measure() {
-  const W = root.clientWidth, H = $('.hero .pin').offsetHeight, end = root.scrollHeight - innerHeight
-  const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
+/** Where the sections are along the page. This much changes when only its end or the bars of the browser move. */
+function bounds() {
+  const H = $('.hero .pin').offsetHeight, end = root.scrollHeight - innerHeight
   const span = el => [Math.min(el.offsetTop, end), Math.min(Math.max(el.offsetTop, el.offsetTop + el.offsetHeight - H), end)]
+  const marks = [[0, 0], [hero.offsetHeight - H, hero.offsetHeight - H], ...sections.map(span)]
+  marks[2][0] -= parseFloat(getComputedStyle(count).marginTop) // it is on the screen before its time
+  Object.assign(pushing, { from: marks[2][0] - 0.4 * H, to: marks[2][0] + 0.12 * H })
+  // Tester and glyphs share a stage, until the viewer comes loose at the end of the sheet.
+  marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - parseFloat(getComputedStyle(glyphs).paddingBottom) - $('.glyphs__view').offsetHeight
+  for (const part of parts) Object.assign(part, { from: part.element.offsetTop - 1.5 * H, to: part.element.offsetTop + part.element.offsetHeight + 0.5 * H })
+  return { H, end, marks }
+}
+function measure() {
+  const { H, end, marks } = bounds(), W = root.clientWidth
+  const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
   // Everything is measured where it comes to rest.
   title.style.transform = laid = ''
   for (const side of sides) {
     for (const element of side.text.children) element.style.transform = ''
     Object.assign(side, { wide: side.text.offsetWidth + parseFloat(getComputedStyle(side.text)[side.from < 0 ? 'left' : 'right']), shown: [] })
   }
-  const marks = [[0, 0], [hero.offsetHeight - H, hero.offsetHeight - H], ...sections.map(span)]
-  marks[2][0] -= parseFloat(getComputedStyle(count).marginTop) // it is on the screen before its time
-  Object.assign(pushing, { from: marks[2][0] - 0.4 * H, to: marks[2][0] + 0.12 * H })
-  // Tester and glyphs share a stage, until the viewer comes loose at the end of the sheet.
   const { frame, view } = guides(), high = $('.glyphs__view').offsetHeight
-  marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - parseFloat(getComputedStyle(glyphs).paddingBottom) - high
   const heroTop = title.offsetTop
   // On a tall screen it stays about the middle, with its web all around it.
   rise = heroTop - (portrait ? Math.max(84, 0.42 * (H - title.offsetHeight)) : 90 * u)
@@ -102,7 +113,10 @@ function onTitle(transform) {
   if (laid !== transform) title.style.transform = laid = transform
 }
 
-let shownTone = '', ground = null
+// The colours are set on the sections that can be seen, or are about to be, never on the whole page: with
+// a thousand glyphs in it the browser would take far too long to work out all of their styles, frame by frame.
+const parts = [...document.querySelectorAll('main > section')].map(element => ({ element, wears: element === glyphs ? $('.glyphs__view') : element, tone: '' })), bar = $('.nav')
+let ground = null
 const themeColor = $('meta[name=theme-color]')
 function onFrame({ scroll, tone, title: lift, prices, rules }) {
   const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
@@ -120,17 +134,23 @@ function onFrame({ scroll, tone, title: lift, prices, rules }) {
     if (row.made !== made) row.element.style.setProperty('--made', (row.made = made))
   })
   const bg = `rgb(${tone.map(Math.round).join(' ')})`
-  if (bg === shownTone) return ground
-  shownTone = bg
+  if (bg !== ground?.paper) recolour(tone, bg)
+  for (const part of parts) if (part.tone !== bg && (!part.tone || (scroll > part.from && scroll < part.to))) {
+    part.tone = bg
+    part.wears.style.setProperty('--bg', bg)
+    part.wears.style.setProperty('--ink', ground.ink)
+  }
+  return ground
+}
+function recolour(tone, paper) {
   // Ink turns over quickly around the point where the page is half dark.
   const dark = ramp(clamp((225 - tone[1]) / 207), 0.4, 0.62)
   const ink = [237, 235, 230].map(v => Math.round(lerp(18, v, tone[1] > 215 ? 0 : dark)))
-  root.style.setProperty('--bg', bg)
-  root.style.setProperty('--ink', `rgb(${ink.join(' ')})`)
   // The frame is subtracted from what lies under it: from a pale page to ink, from a dark one to cream.
-  root.style.setProperty('--over', `rgb(${tone.map((v, k) => Math.round(lerp(Math.max(0, v - 18), [237, 235, 230][k], tone[1] > 215 ? 0 : dark))).join(' ')})`)
-  themeColor.content = bg
-  return (ground = { ink: `rgb(${ink.join(' ')})`, paper: bg })
+  const over = `rgb(${tone.map((v, k) => Math.round(lerp(Math.max(0, v - 18), [237, 235, 230][k], tone[1] > 215 ? 0 : dark))).join(' ')})`
+  ground = { ink: `rgb(${ink.join(' ')})`, paper }
+  document.body.style.backgroundColor = themeColor.content = paper
+  bar.style.setProperty('--over', over)
 }
 
 const counter = $('.loader span')
@@ -150,9 +170,10 @@ document.fonts.ready.then(async () => {
     const refresh = () => {
       cancelAnimationFrame(queued)
       queued = requestAnimationFrame(() => {
-        // While a question unfolds the page gets longer, frame by frame, and everything in it stays as it is.
-        const rest = [innerWidth, innerHeight, devicePixelRatio, main.offsetWidth, faq.offsetTop].join()
-        if (rest === settled) stage.stretch()
+        // While a question unfolds the page gets longer, frame by frame, and when the bars of a phone's browser come
+        // and go the window does; everything in the page stays as it is.
+        const rest = [root.clientWidth, $('.hero .pin').offsetHeight, $('#stage').offsetHeight, devicePixelRatio, main.offsetWidth, faq.offsetTop].join()
+        if (rest === settled) stage.stretch(bounds())
         else { settled = rest; stage.resize() }
       })
     }

@@ -14,6 +14,14 @@ export function createSound(folder) {
   let on = true, ctx = null, out = null, sounds = null, beds = null, loading = null, voices = 0, tight = 0, width = 1
   try { on = localStorage.getItem(KEY) !== 'off' } catch { /* no storage, no memory */ }
   const last = {}, watchers = []
+  // Now and then, after a reload above all, a context says that it runs and its clock stands still: nothing is heard.
+  let clock = -1, since = 0, deaf = false
+  function check() {
+    const now = performance.now(), time = ctx.currentTime
+    if (time !== clock) { clock = time; since = now; if (deaf) { deaf = false; changed() } }
+    else if (ctx.state !== 'running' || document.hidden) since = now
+    else if (!deaf && now - since > 700) { deaf = true; changed(); ctx.suspend().then(() => ctx.resume()).catch(() => {}) } // that is often enough to start it
+  }
   const live = () => on && beds && ctx.state === 'running'
   const changed = () => watchers.forEach(tell => tell())
   /** At most one sound of a kind in `gap` seconds. */
@@ -39,11 +47,18 @@ export function createSound(folder) {
   }
 
   async function load() {
+    const mine = ctx
     const got = await Promise.all(FILES.map(async f => {
-      const r = await fetch(folder + f, { priority: 'low' })
-      if (!r.ok) throw Error(`Sound ${f} ${r.status}`)
-      return ctx.decodeAudioData(await r.arrayBuffer())
+      for (let go = 1; ; go++) try {
+        const r = await fetch(folder + f, { priority: 'low' })
+        if (!r.ok) throw Error(`Sound ${f} ${r.status}`)
+        return await mine.decodeAudioData(await r.arrayBuffer())
+      } catch (error) {
+        if (go > 3 || mine !== ctx) throw error
+        await new Promise(again => setTimeout(again, go * 700))
+      }
     }))
+    if (mine !== ctx) return // given up for another in the meantime
     sounds = Object.fromEntries(FILES.map((f, i) => [f.split('.')[0], got[i]]))
     beds = { air: bed(loop(noise(7), 1), 'lowpass', 500), silk: bed(loop(sounds.rustle, 0.3), 'highpass', 1800), line: bed(loop(sounds.rustle, 0.3), 'bandpass', 5200, 0.9), night: bed(loop(sounds.night, 0.8), 'lowpass', 7000) }
     changed()
@@ -83,17 +98,21 @@ export function createSound(folder) {
   let woken = -1e9
   const wake = () => {
     if (!on) return
+    // One that has gone deaf for good is given up; only a hand on the page may start another.
+    if (deaf) { ctx.close().catch(() => {}); ctx = beds = sounds = null; deaf = false; clock = -1; voices = 0 }
     begin()
     if (ctx && ctx.state !== 'running' && !document.hidden) { if (woken < 0) woken = performance.now(); ctx.resume().then(changed, () => { woken = -1e9 }) }
   }
   for (const s of signs) addEventListener(s, wake, { capture: true, passive: true })
   document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend(); else if (on) ctx.resume() })
+  // The context of a page that is left for good would live on for a while and be in the way of the next.
+  addEventListener('pagehide', e => { if (!e.persisted) ctx?.close().catch(() => {}) })
   if (on) begin()
 
   return {
     get on() { return on },
     /** Wanted, but not let out by the browser yet. */
-    get waiting() { return on && ctx?.state !== 'running' },
+    get waiting() { return on && (deaf || ctx?.state !== 'running') },
     get levels() { return { voices, state: ctx?.state, ready: Boolean(beds) } },
     loaded: () => loading,
     watch(tell) { watchers.push(tell); tell() },
@@ -113,6 +132,7 @@ export function createSound(folder) {
 
     /** Once a frame: how fast the page rushes by and she falls through the air (0–1), silk is laid or stirred (0–1), thread runs out (m/s), and how dark it is. */
     frame({ rush, spin, slide, night }) {
+      if (on && ctx) check()
       if (!live()) return
       const t = ctx.currentTime, gust = 0.5 + 0.3 * sin(t * 0.43) + 0.2 * sin(t * 1.17 + 2)
       beds.air.set(0.007 + 0.011 * gust + 0.022 * rush, rush > 0.1 ? 0.07 : 0.3)

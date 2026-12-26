@@ -1,5 +1,7 @@
 // The drawing behind the large glyph: its contour with every node and handle, shown while the
-// pointer is on it (or after a tap). scripts/fonts.py builds the contours.
+// pointer is on it, or from one tap to the next. scripts/fonts.py builds the contours.
+import { onTap } from './tap.js'
+
 const NS = 'http://www.w3.org/2000/svg'
 const files = {}
 const load = style => (files[style] ??= fetch(`${import.meta.env.BASE_URL}glyphs/${style}.json`).then(r => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => { delete files[style] }))
@@ -23,7 +25,7 @@ export function createOutline(stage, order) {
     return path
   })
   stage.append(svg)
-  let on = false, wanted = null
+  let on = false, wanted = null, near = false
 
   async function render() {
     if (!on || !wanted) return
@@ -53,10 +55,15 @@ export function createOutline(stage, order) {
   const turn = next => { on = next; if (on) render(); else stage.classList.remove('is-drawn') }
   stage.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') turn(true) })
   stage.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') turn(false) })
-  stage.addEventListener('click', e => { if (e.pointerType !== 'mouse') turn(!on) })
+  // A tap turns it on and off again; not off while it is still on its way.
+  const tapped = () => turn(!on || !stage.classList.contains('is-drawn'))
+  onTap(stage, tapped)
+  stage.addEventListener('click', e => { if (e.pointerType === 'pen') tapped() })
+  // The drawings are fetched when the page gets near, so that they are there at the first touch.
+  new IntersectionObserver(([{ isIntersecting }], me) => { if (isIntersecting) { near = true; me.disconnect(); load(wanted?.style ?? 'normal') } }, { rootMargin: '150% 0px' }).observe(stage)
 
   return {
     /** Tells which glyph is set, how, and at how many px per font unit; `letter` is its element. */
-    draw(letter, { glyph, style, weight, scale }) { wanted = { letter, glyph, style, weight, scale }; render() },
+    draw(letter, { glyph, style, weight, scale }) { wanted = { letter, glyph, style, weight, scale }; if (near) load(style); render() },
   }
 }

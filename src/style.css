@@ -21,7 +21,7 @@
 :root {
   --cream: #edebe6;
   --night: #121212;
-  /* Page colours. src/main.js moves them with the storyboard. */
+  /* Page colours. src/main.js moves them with the storyboard, section by section. */
   --bg: var(--cream);
   --ink: var(--night);
   --over: #dbd9d4; /* what gives ink when it is subtracted from the page */
@@ -64,6 +64,7 @@ a { color: inherit; text-decoration: none; }
 button, input, select, textarea { text-rendering: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 1px dashed currentColor; outline-offset: 5px; }
+.by-hand :focus-visible { outline: none; } /* only for those who come by keyboard (src/main.js) */
 ::selection { background: var(--ink); color: var(--bg); }
 
 /* Type. Lines are trimmed to cap height and baseline, as in the design. */
@@ -159,7 +160,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   height: 100lvh;
   pointer-events: none;
 }
-section { position: relative; z-index: 3; }
+section { position: relative; z-index: 3; color: var(--ink); }
 .under { z-index: 1; }            /* sections she hangs in front of */
 .pin { position: sticky; top: 0; height: 100svh; overflow: clip; }
 
@@ -323,7 +324,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .glyphs__tabs { display: flex; flex-wrap: wrap; gap: 8px; text-box: normal; }
 .glyphs__tabs i { flex: 1; }
 @container (width < 460px) { .glyphs__tabs i { display: none; } } /* about to wrap: one even group */
-.glyphs__tabs button { height: 28px; padding: 0 9px; border: 1px solid; letter-spacing: inherit; text-transform: inherit; }
+.glyphs__tabs button { height: 28px; padding: 0 calc(10px - .125em) 0 10px; border: 1px solid; letter-spacing: inherit; text-transform: inherit; text-box: trim-both cap alphabetic; } /* the last letter brings its own space */
 .glyphs__tabs button[aria-pressed='true'], .glyphs__grid button[aria-current] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
 .glyphs__large { --em: min(74cqh, 55.5cqw); --base: calc(50cqh - .37 * var(--em)); position: relative; flex: 1; min-height: 0; margin: 20px 0; container-type: size; overflow: clip; }
 .glyphs__large > span { position: absolute; left: var(--middle, 50%); bottom: var(--base); font: var(--style) var(--weight) var(--em)/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; white-space: nowrap; translate: -50% 0; margin-bottom: -.12em; } /* the baseline is .12em up */
@@ -336,6 +337,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .glyphs__large > span { transition: opacity .25s; }
 .is-drawn .glyphs__outline { opacity: 1; }
 .is-drawn > span { opacity: .07; }
+@media (hover: none) { .glyphs__large { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; } }
 @media (hover: hover) {
   .glyphs__grid button:hover { -webkit-text-fill-color: transparent; -webkit-text-stroke: .7px currentColor; }
   .glyphs__grid button:hover:not([aria-current]) { background: color-mix(in srgb, var(--ink) 9%, transparent); }
@@ -362,6 +364,18 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .glyphs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(48px, 62 * var(--u)), 1fr)); margin-bottom: 56px; border: solid; border-width: 1px 0 0 1px; }
 .glyphs__grid button { display: grid; place-items: center; aspect-ratio: 1; border: solid var(--ink); border-width: 0 1px 1px 0; font: var(--style) var(--weight) max(24px, 32 * var(--u))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; }
 .glyphs__grid button:focus-visible { outline-offset: -5px; }
+
+/* Over the corner of the sheet: on to the prices, or back to the tester (src/ui/jump.js). */
+.jump { position: fixed; z-index: 4; right: var(--pad); bottom: max(24px, env(safe-area-inset-bottom) + 12px); display: grid; justify-items: end; pointer-events: none; }
+.jump a { grid-area: 1 / 1; height: 40px; padding: 0 14px; gap: 12px; opacity: 0; translate: 0 12px; visibility: hidden; transition: opacity .25s, translate .35s cubic-bezier(.2, .8, .2, 1), visibility 0s .25s; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.jump a + a { translate: 0 -12px; }
+.jump.is-on:not(.is-back) a:first-child, .jump.is-on.is-back a + a { opacity: 1; translate: 0; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+.jump .jump__arrow { margin: 0; rotate: 90deg; transition: translate .25s; }
+.jump a + a .jump__arrow { rotate: -90deg; }
+@media (hover: hover) {
+  .jump a:hover .jump__arrow { translate: 0 3px; }
+  .jump a + a:hover .jump__arrow { translate: 0 -3px; }
+}
 
 /* 11 */
 .thread { height: 100svh; }
@@ -449,10 +463,10 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .glyphs__view { z-index: 1; height: max(56svh, 352px); padding: 74px 0 16px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: var(--bg); border-bottom: 1px solid; }
   @container (width >= 345px) { .glyphs__tabs i { display: block; } }
   .glyphs__tabs { gap: 6px; }
-  .glyphs__tabs button { padding: 0 6px; font-size: 12px; }
+  .glyphs__tabs button { padding: 0 calc(7px - .125em) 0 7px; font-size: 12px; }
   .glyphs__large { margin: 12px 0; }
   .glyphs__sheet { padding-top: 32px; }
-  .glyphs__toast { left: 50%; }
+  .glyphs__toast { left: 50%; bottom: calc(max(24px, env(safe-area-inset-bottom) + 12px) + 52px); } /* clear of the button */
   .faq { padding-top: 96px; }
   .faq h2 { margin-bottom: 32px; }
   .faq summary { padding: 18px 44px 18px 0; row-gap: 12px; }
@@ -472,7 +486,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .nav__sound { display: none; } /* nothing moves, so nothing sounds */
-  .menu, .nav, .faq summary::before, .faq summary::after { transition: none; }
+  .menu, .nav, .jump a, .jump__arrow, .faq summary::before, .faq summary::after { transition: none; }
   .faq .text { animation: none; }
   .folds :is(.faq__q > span, .faq__q, .faq__a, .faq__a .text), .folds .faq__q::after { transition: none; }
 }

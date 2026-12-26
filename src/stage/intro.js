@@ -22,8 +22,8 @@ export function createIntro({ renderer, words, onEnd }) {
     get now() { return now },
     get script() { return script },
     finish,
-    /** Someone is in a hurry: play the rest quickly. */
-    hurry() { rush = 5 },
+    /** Someone is in a hurry: play the rest quickly. A second click right after the one that let her in is not that. */
+    hurry() { if (now > 0.5) rush = 5 },
     /** How much of a word's cobweb is there, and how far the word itself has filled in. */
     made(w) { return on && script ? { spun: clamp((now - script.making[w][0]) / (script.making[w][1] - script.making[w][0])), filled: ramp(now, script.done[w], script.done[w] + 0.5) } : null },
     /** Reads the title from the page as set, and decides when each contour is drawn; `trims` are the threads of its cobwebs. */

@@ -3,6 +3,7 @@ import { setupMenu } from './ui/menu.js'
 import { setupTester } from './ui/tester.js'
 import { setupGlyphs } from './ui/glyphs.js'
 import { setupSound } from './ui/sound.js'
+import { greet } from './ui/gate.js'
 import { createSound } from './stage/sound.js'
 import { clamp, lerp, ramp } from './stage/math.js'
 
@@ -95,7 +96,7 @@ document.fonts.ready.then(async () => {
       canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show, sound,
       poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
-      opening: root.classList.contains('loading'),
+      opening: root.classList.contains('loading'), ready: () => greet($('.gate'), sound),
     })
     let queued = 0
     const refresh = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(stage.resize) }

@@ -100,10 +100,13 @@ export function createSound(folder) {
     toggle() {
       // The click that lets it out is not meant to turn it off.
       if (on && performance.now() - woken < 800) { woken = -1e9 + 1; return }
-      on = !on
+      this.turn(!on)
+    },
+    turn(want) {
+      on = want
       try { localStorage.setItem(KEY, on ? 'on' : 'off') } catch { /* it will ask again */ }
       if (on) { begin(); ctx?.resume() }
-      out?.gain.setTargetAtTime(on ? LOUD : 0, ctx.currentTime, 0.06)
+      out?.gain.setTargetAtTime(on ? LOUD : 0, ctx.currentTime, on ? 0.06 : 0.02)
       changed()
     },
     resize(w) { width = w },
@@ -114,8 +117,8 @@ export function createSound(folder) {
       const t = ctx.currentTime, gust = 0.5 + 0.3 * sin(t * 0.43) + 0.2 * sin(t * 1.17 + 2)
       beds.air.set(0.02 + 0.03 * gust + 0.17 * rush, rush > 0.1 ? 0.07 : 0.3)
       beds.air.filter.frequency.setTargetAtTime(260 + 160 * gust + 1300 * rush, t, 0.1)
-      beds.silk.set(min(0.5, 0.5 * spin + 0.05 * rush), 0.05)
-      beds.line.set(min(0.4, 0.55 * max(0, abs(slide) - 0.01)), 0.04)
+      beds.silk.set(min(1.3, 1.3 * spin + 0.05 * rush), 0.05)
+      beds.line.set(min(1.6, 2.2 * max(0, abs(slide) - 0.01)), 0.04)
       beds.line.source.playbackRate.setTargetAtTime(0.8 + min(0.8, abs(slide)), t, 0.05)
       beds.night.set(0.17 * night, 0.7)
     },
@@ -128,13 +131,13 @@ export function createSound(folder) {
     /** A strand is shot across the page. */
     shot(x) {
       if (!live() || !due('shot', 0.03)) return
-      play(silk(), { x, gain: any(0.1, 0.2), rate: any(1.7, 2.6), high: 1500, rise: 0.012 })
-      if (Math.random() < 0.6) claw(x, any(0.03, 0.07), { rate: any(1.4, 2), after: any(0.12, 0.2) }) // it takes hold
+      play(silk(), { x, gain: any(0.26, 0.46), rate: any(1.7, 2.6), high: 1500, rise: 0.012 })
+      if (Math.random() < 0.6) claw(x, any(0.07, 0.16), { rate: any(1.4, 2), after: any(0.12, 0.2) }) // it takes hold
     },
     /** A web flies open. */
     burst(x) {
       if (!live() || !due('burst', 1)) return
-      play(sounds.air, { x, gain: 0.3, rate: 0.9, high: 250, low: 3800, rise: 0.35 })
+      play(sounds.air, { x, gain: 0.5, rate: 0.9, high: 250, low: 3800, rise: 0.35 })
       play(silk(), { x, gain: 0.3, rate: 0.9, rise: 0.08 })
     },
     /** She bites through the thread, and it whips away. */

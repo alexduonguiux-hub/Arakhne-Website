@@ -31,7 +31,7 @@ async function download(url, bytes, onLoad) {
   return all.buffer
 }
 
-export async function createStage({ canvas, poster: sheet, words, prices, url, bytes, opening, measure, onLoad, onFrame, onOpen, sound }) {
+export async function createStage({ canvas, poster: sheet, words, prices, url, bytes, opening, measure, onLoad, onFrame, onOpen, ready, sound }) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
   if (!gl) throw Error('WebGL is not available')
   const model = parseModel(await download(url, bytes, onLoad))
@@ -50,6 +50,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const under = { x: 0, size: 1, near: 1 } // the web below her feet, for the ear
   const pacer = createWalker([], { sway: () => [0, 0], onStep: p => sound?.step(view.W / 2 + p[0] * under.near * 1513, under.near, true) }) // on the bare page
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
+  let waiting = Boolean(intro) // for leave to begin
   const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.dpr, nav); return drapes.trims(nav) } })
   const poster = createPoster(sheet, {
     canvas,
@@ -326,8 +327,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (opening) {
       if (reduced || i > 0) intro.finish()
       else {
-        if (scrollAt > 4) intro.hurry()
-        intro.step(dt)
+        if (scrollAt > 4 && !waiting) intro.hurry()
+        intro.step(waiting ? 0 : dt)
         picture = intro.act(picture, L)
       }
     }
@@ -503,7 +504,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   addEventListener('pointercancel', letGo)
   // Whoever has pulled at the silk on a link did not mean the link.
   addEventListener('click', e => { if (pulled && e.timeStamp - pulled < 60) { e.preventDefault(); e.stopPropagation() } pulled = 0 }, true)
-  for (const type of ['wheel', 'keydown', 'pointerdown', 'touchmove']) addEventListener(type, () => { if (intro?.on) intro.hurry(); if (menu.on) menu.hurry() }, { passive: true })
+  for (const type of ['wheel', 'keydown', 'pointerdown', 'touchmove']) addEventListener(type, () => { if (intro?.on && !waiting) intro.hurry(); if (menu.on) menu.hurry() }, { passive: true })
 
   document.addEventListener('visibilitychange', () => {
     cancelAnimationFrame(raf)
@@ -514,6 +515,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   resize()
   raf = requestAnimationFrame(tick)
+  if (intro) Promise.resolve(ready?.()).then(() => { waiting = false })
   return {
     resize,
     openMenu(dialog) {

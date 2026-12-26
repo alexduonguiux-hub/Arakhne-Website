@@ -165,6 +165,12 @@ section { position: relative; z-index: 3; }
 .loader { display: none; position: fixed; z-index: 3; left: 50%; bottom: 32px; translate: -50% 0; pointer-events: none; transition: opacity .3s; }
 .loading .loader { display: block; }
 .loading[data-stage] .loader { opacity: 0; }
+.gate { display: none; position: fixed; inset: 0; z-index: 9; place-content: center; justify-items: center; gap: 24px; cursor: pointer; }
+.loading .gate.open { display: grid; animation: arrive .6s both; }
+.gate__quiet { position: relative; opacity: .6; }
+.gate__quiet::after { content: ''; position: absolute; inset: -14px -24px; }
+@media (hover: hover) { .gate__quiet:hover { opacity: 1; } }
+@keyframes arrive { from { opacity: 0; } }
 .nav { transition: opacity .7s; }
 .loading .nav { opacity: 0; }
 .hero__title span { transition: opacity .5s; }

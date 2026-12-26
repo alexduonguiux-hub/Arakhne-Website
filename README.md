@@ -29,7 +29,7 @@ npm run build
 | `src/stage/walk.js` | Her gait: two sets of four legs in turn (4-2-3-1 up each side), feet on the strands and clear of each other |
 | `src/stage/hang.js` | Her legs on the thread: hind legs letting out or drawing silk hand over hand, the rest feeling the air, and the start when she is touched |
 | `src/stage/whims.js` | What she does of her own accord while nobody scrolls: up and down her thread, round on it, feeling about, cleaning a leg, shifting her stance |
-| `src/stage/sound.js`, `src/ui/sound.js` | What she sounds like, and the switch in the nav. Claws, silk, the thread giving way, air, crickets in the dark: each is set off by what is on the screen. On unless it has been turned off (remembered), but browsers keep any page silent until the first click, tap or key. None of it with reduced motion |
+| `src/stage/sound.js`, `src/ui/sound.js` | What she sounds like, and the switch in the nav. Claws, silk, the thread giving way, air, crickets in the dark: each is set off by what is on the screen. On unless it has been turned off (remembered). Browsers keep a page silent until the first click, tap or key; where this one does, `src/ui/gate.js` asks for that click before the opening, so that it is heard too. None of it with reduced motion |
 | `public/sounds/` | The recordings, all CC0; `CREDITS.md` there says whose. Cut by `scripts/sounds.py` |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |

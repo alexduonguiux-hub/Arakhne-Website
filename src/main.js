@@ -69,7 +69,9 @@ function push(scroll) {
 }
 
 // The book slides up over the alphabet, which gives way a little and fades, as far as it is covered, until it is as
-// faint as the invitation of the tester once the caret is in it.
+// faint as the invitation of the tester once the caret is in it. Under a finger it only fades: there the page is moved by
+// the browser itself, ahead of any script, and letters that crept along behind it would tremble.
+const finger = matchMedia('(hover: none)')
 const letters = $('.specimens__set .display'), sliding = { from: 0, room: 1, way: 1, foot: 0, tall: 1, up: 0, shown: '' }
 function slide(scroll) {
   const { from, room, way, foot, tall } = sliding, gone = clamp(scroll - from, 0, way), up = (sliding.up * gone) / way
@@ -111,7 +113,7 @@ function measure() {
   rise = hero.offsetHeight - H
   // The alphabet waits in the middle for the book, which comes to rest a little above it.
   const room = letters.parentElement.offsetHeight, tall = letters.offsetHeight, book = $('.specimens__book')
-  Object.assign(sliding, { from: $('.specimens').offsetTop, room, way: room - parseFloat(getComputedStyle(book).paddingTop), foot: (room + tall) / 2, tall, up: 98 * u })
+  Object.assign(sliding, { from: $('.specimens').offsetTop, room, way: room - parseFloat(getComputedStyle(book).paddingTop), foot: (room + tall) / 2, tall, up: finger.matches ? 0 : 98 * u })
   return {
     W, H, u, portrait, end, marks, foot, heroTop, rise,
     canvasH: $('#stage').offsetHeight,

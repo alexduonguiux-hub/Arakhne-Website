@@ -421,7 +421,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     } else aim = 0
 
     drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, linked: menu.made, ...ground })
-    if (poster.step(dt, { still: reduced })) blank = false
+    if (poster.step(dt, { still: reduced, high: view.canvasH, light: finger.matches })) blank = false
     webNow = picture.web && picture.web.alpha > 0.03 && picture.web.spin > 0.97 ? picture.web : null
     if (webNow) webNow.titled = Boolean(picture.plate)
     titled = Boolean(picture.plate)

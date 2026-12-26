@@ -50,7 +50,8 @@ export function createPoster({ card, stage, cover }, { canvas, paint, onStep }) 
     },
     look() { if (visible) ({ top } = card.getBoundingClientRect()) },
     settle: wisps.settle,
-    step(dt, { still }) {
+    /** `high` is how much can be seen of the page; `light` is for a device that has a finger's scroll to keep up with. */
+    step(dt, { still, high, light }) {
       const shaking = cobweb.motion.awake
       cobweb.motion.step(dt)
       if (!visible) return false
@@ -58,6 +59,8 @@ export function createPoster({ card, stage, cover }, { canvas, paint, onStep }) 
       // The poster is pulled through the air by the scroll.
       const moved = topAt == null || Math.abs(top - topAt) > h ? 0 : top - topAt
       topAt = top
+      // Not on the screen yet, or any more: it is ready, and waits.
+      if (!stale && !shaking && (top - ENDS * w > high || top + h + ENDS * w < 0)) return false
       const airy = !still && dt > 0 && wisps.step(dt, -moved / dt / w)
       const mx = SIDE * w * dpr, my = ENDS * w * dpr, redraw = shaking || stale
       const look = { unit: max(0.62, c * 0.72) * dpr, paper: '#edebe6', ink: '#121212' }, shape = new Path2D()
@@ -71,16 +74,16 @@ export function createPoster({ card, stage, cover }, { canvas, paint, onStep }) 
           ...look, shape,
         })
       }
-      if (redraw || airy || (!still && tick % 2 === 0)) {
+      if (redraw || (airy && !light) || (!still && tick % 2 === 0)) {
         const ctx = cover.getContext('2d')
         ctx.clearRect(0, 0, cover.width, cover.height)
         ctx.drawImage(sheet, 0, 0)
         wisps.draw(ctx, { ...look, shape, x: mx, y: my, size: w * dpr })
       }
-      // A device that cannot keep up gets her at half the rate.
+      // A device that cannot keep up gets her at half the rate, and so does a phone, by turns with the cobwebs.
       tick++
       if (dt) pace += (dt - pace) * 0.06
-      if (!stale && (still || (pace > 0.024 && tick % 2))) return false
+      if (!stale && (still || ((light || pace > 0.024) && tick % 2))) return false
       stale = false
       const ground = { x: w / 2, y: h / 2, size: BODY * c }
       paint({

@@ -232,6 +232,7 @@ main .cobweb { opacity: .48; }
 .specimens { --book: calc(464 * var(--u)); --rest: calc(50svh - .7155 * var(--book)); overflow-x: clip; }
 .specimens__set { position: sticky; top: 0; height: 100svh; display: grid; place-items: center; align-content: center; }
 .specimens__set .display { width: var(--measure); line-height: .93; text-align: center; overflow-wrap: anywhere; font-feature-settings: 'rclt' 0, 'zero'; }
+@media (hover: none) { .specimens__set .display { will-change: opacity; } } /* a picture of its own from the start, that never has to be drawn again while it fades */
 .specimens__book { height: 100svh; margin-top: calc(-1 * var(--rest)); padding-top: var(--rest); display: flex; flex-direction: column; align-items: center; gap: calc(32 * var(--u)); }
 .poster {
   position: relative;

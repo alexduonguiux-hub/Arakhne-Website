@@ -400,7 +400,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .price .note .text { max-width: 14.3em; text-align: center; font-feature-settings: 'rclt' 0, 'case', 'zero', 'liga' 0, 'calt' 0; text-wrap: balance; }
 
 /* 13 */
-.faq { --fold: cubic-bezier(.3, 0, .1, 1); min-height: 100svh; display: flex; flex-direction: column; padding: calc(120 * var(--u)) var(--pad) 24px; }
+.faq { --fold: cubic-bezier(.3, 0, .1, 1); min-height: 100svh; overflow: clip; /* loose silk does not make the page any longer */ display: flex; flex-direction: column; padding: calc(120 * var(--u)) var(--pad) 24px; }
 .faq h2 { margin-bottom: calc(56 * var(--u)); }
 .faq details { border-top: 1px solid; }
 .faq details:last-of-type { border-bottom: 1px solid; }
@@ -431,7 +431,27 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .folds .is-open .faq__a .text { opacity: 1; translate: 0; transition-delay: .12s, 0s; }
 .faq .text { padding: 0 0 calc(40 * var(--u)); font-size: max(20px, 28 * var(--u)); line-height: 1.12; letter-spacing: 0; text-box: normal; max-width: calc(25% + 5px + 30em); margin-left: 0; padding-left: calc(25% + 5px); animation: answer .45s both; }
 @keyframes answer { from { opacity: 0; translate: 0 8px; } }
-.faq footer { margin-top: auto; padding-top: 72px; text-align: center; line-height: 1.5; }
+
+/* The end: whom to write to, and the name once more, as wide as the page */
+.foot { container-type: inline-size; margin-top: auto; padding-top: calc(150 * var(--u)); }
+.foot__links { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: 20px; }
+.foot__links li { grid-column: 4 / 9; display: grid; justify-items: start; align-content: start; gap: calc(24 * var(--u)); }
+.foot__links li + li { grid-column: 9 / -1; }
+.foot__links .label { opacity: .55; }
+.foot__link { position: relative; display: grid; font-size: clamp(28px, 44 * var(--u), 60px); line-height: 1; letter-spacing: -.0179em; }
+.foot__link::before, .foot__base a::before { content: ''; position: absolute; inset: -10px; }
+.foot__base a::before { inset: -16px; }
+.foot__link > span, .foot__link::after { grid-area: 1 / 1; transition: opacity .3s; }
+.foot__link::after { content: attr(data-text); content: attr(data-text) / ''; font-style: italic; opacity: 0; }
+.foot__name { position: relative; margin: calc(110 * var(--u)) 0 calc(44 * var(--u)) -.035em; font-size: calc(100cqw / 5.9); white-space: nowrap; }
+.foot__base { display: grid; grid-template-columns: 1fr auto 1fr; row-gap: 12px; }
+.foot__base a { position: relative; justify-self: end; display: flex; align-items: center; gap: 6px; }
+.foot__base a span { letter-spacing: 0; rotate: -90deg; transition: translate .25s; }
+@media (hover: hover) {
+  .foot__link:hover > span { opacity: 0; }
+  .foot__link:hover::after { opacity: 1; }
+  .foot__base a:hover span { translate: 0 -3px; }
+}
 
 /* Menu */
 .menu { position: fixed; inset: 0; overflow: hidden; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
@@ -478,6 +498,13 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .faq summary { padding: 18px 44px 18px 0; row-gap: 12px; }
   .faq summary .label, .faq__q { grid-column: 1 / -1; }
   .faq .text { padding: 0 44px 28px 0; }
+  .foot { padding-top: 88px; }
+  .foot__links { row-gap: 36px; }
+  .foot__links li, .foot__links li + li { grid-column: 1 / -1; gap: 14px; }
+  .foot__name { margin: 72px 0 32px; text-indent: -.035em; font-size: calc(100cqw / 3.79); line-height: .84; }
+  .foot__name span { display: block; text-indent: 0; }
+  .foot__base { grid-template-columns: 1fr auto; }
+  .foot__base a { grid-area: 1 / 2; }
   .poster-slot { width: 78vw; margin-top: -14svh; scroll-margin-top: calc(50svh - 57vw); }
   .tester__controls { gap: 14px 20px; inset: auto var(--pad) 28px; }
   .tester__controls label { width: 100%; }
@@ -497,7 +524,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .nav__sound { display: none; } /* nothing moves, so nothing sounds */
-  .menu, .nav, .jump a, .jump__arrow, .faq summary::before, .faq summary::after { transition: none; }
+  .menu, .nav, .jump a, .jump__arrow, .faq summary::before, .faq summary::after, .foot span, .foot__link::after { transition: none; }
   .faq .text { animation: none; }
   .folds :is(.faq__q > span, .faq__q, .faq__a, .faq__a .text), .folds .faq__q::after { transition: none; }
 }

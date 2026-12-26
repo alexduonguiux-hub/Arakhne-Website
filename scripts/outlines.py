@@ -57,6 +57,7 @@ headlines = {
     '.count p:not(.count__end)': r'<p class="display italic">(.*?)</p>', '.count__end': r'count__end">(.*?)</p>',
     '.languages h2': r'id="languages">\s*<h2 class="display">(.*?)</h2>', '.specimens__set .display': r'specimens__set">\s*<p class="display"[^>]*>(.*?)</p>',
     '.thread__title': r'thread__title">(.*?)</h2>',
+    '.foot__name': r'foot__name">(.*?)</p>',
 }
 spots = {s['in']: bool(s.get('italic')) for s in json.loads((root / 'src/data/cobwebs.json').read_text())}
 assert set(spots) == {'.hero__title', '.menu nav', *headlines}, spots

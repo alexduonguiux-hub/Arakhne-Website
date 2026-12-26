@@ -61,6 +61,8 @@ uniform vec4 uTurn;
 uniform float uOpen[12];
 uniform vec2 uFit;       // horizontal and vertical gather of the outer rings
 uniform float uAlpha;
+uniform vec4 uClip;      // left, top, right, bottom of where it may be seen
+uniform float uSoft;     // how far inside of that it begins to thin out
 attribute vec4 aPosition;
 attribute vec4 aInk;
 attribute vec2 aShift;   // how far this mark has been pulled, metres
@@ -81,6 +83,8 @@ void main(){
   float facing = .38 + .62*sqrt(abs(rot(uTurn, vec3(0., 0., 1.)).z));
   float a = aInk.x/255.*min(1., f*3.)*facing*uAlpha;
   if (aPosition.w > 0.) a *= min(1., (r + .007)/(.71*radius));
+  vec2 seen = vec2(gl_Position.x/gl_Position.w + 1., 1. - gl_Position.y/gl_Position.w)*.5*uScreen.xy, near = min(seen - uClip.xy, uClip.zw - seen);
+  a *= smoothstep(0., uSoft, min(near.x, near.y));
   vDot = vec3(a, extent, radius);
 }`
 
@@ -213,6 +217,8 @@ export function createRenderer(gl, model, web) {
         gl.uniform1fv(silk.u.uOpen, web.open)
         gl.uniform2fv(silk.u.uFit, web.fit)
         gl.uniform1f(silk.u.uAlpha, web.alpha)
+        gl.uniform4fv(silk.u.uClip, (web.clip ?? [-1e5, -1e5, 1e5, 1e5]).map(v => v * dpr))
+        gl.uniform1f(silk.u.uSoft, (web.soft ?? 1) * dpr)
         const moving = web.motion?.awake
         if (moving) { upload(pulled.dots, web.motion.dots); upload(pulled.lines, web.motion.lines) }
         gl.vertexAttrib2f(silk.at('aShift'), 0, 0) // read when nothing is pulled

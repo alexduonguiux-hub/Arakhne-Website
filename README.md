@@ -51,10 +51,11 @@ npm run build
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |
 | 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |
-| 5 → 6 | Tester, glyphs | the web closes |
-| 6 → 7 | Take the thread | comes down in front of the text |
-| 7 → 8 | Pricing | the camera dives at her until she fills the screen; her first volley bursts into a web and throws her back; she writes the prices while the camera circles her |
-| 8 → 9 | FAQ | cuts the thread at her tail, crawls down over the prices and out of sight |
+| 5 → 6 | Tester | the web closes |
+| 6 | Glyphs | a web is spun behind the guides of the viewer, faint, thinning out before the sheet |
+| 6 → 7 | Take the thread | the viewer leaves and that web grows until it fills the screen, where it stays to the end of the page; she crawls in over it from the upper left |
+| 7 → 8 | Pricing | the camera closes in on her as she crawls; the first volley of silk throws it back, and she writes the prices on her way across to the lower right, always on the web |
+| 8 → 9 | FAQ | crawls down off the screen; the web stays, fainter, under the questions |
 
 The opening plays when someone arrives at the top of the page. It is skipped for deep links and for reduced motion; scrolling, clicking or a key speeds it up.
 

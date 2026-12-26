@@ -105,9 +105,8 @@ export function createMenu({ renderer, canvas, hang }) {
         const since = free == null ? 0 : now - free, grown = easeOut(since / SHOOT), back = state === 'back' ? 1 - dark / full : 0
         const held = ramp(since, SHOOT * 0.7, SHOOT * 0.7 + 0.45) * (1 - back), level = 2 * PI * Math.round(body.turn / (2 * PI))
         if (grown > 0) cut = back * CUTTING
-        // Off the page she hangs, on a web she keeps her feet; either way her tail turns up.
-        const planted = body.on === 'page' ? body.planted * (1 - held) : body.planted
-        body = { ...body, thread: lerp(body.thread, 1, held), planted, on: planted > 0 ? body.on : 'thread', turn: lerp(body.turn, level, held), line: grown < 1 && back ? grown * (1 - back) : grown }
+        // She keeps her feet on the web, and her tail turns up.
+        body = { ...body, thread: lerp(body.thread, 1, held), turn: lerp(body.turn, level, held), line: grown < 1 && back ? grown * (1 - back) : grown }
       }
       if (web) web = { ...web, alpha: min(web.alpha, lerp(web.alpha, 0.2, dark)) }
       if (body) {

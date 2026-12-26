@@ -59,6 +59,9 @@ function push(scroll) {
   })
 }
 
+// The glyph viewer and the frame of its guides, where they are on the screen right now.
+const guides = () => ({ frame: $('.glyphs__large').getBoundingClientRect(), view: $('.glyphs__view').getBoundingClientRect() })
+
 function measure() {
   const W = root.clientWidth, H = $('.hero .pin').offsetHeight, end = root.scrollHeight - innerHeight
   const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
@@ -71,7 +74,9 @@ function measure() {
   const marks = [[0, 0], [hero.offsetHeight - H, hero.offsetHeight - H], ...sections.map(span)]
   marks[2][0] -= parseFloat(getComputedStyle(count).marginTop) // it is on the screen before its time
   Object.assign(pushing, { from: marks[2][0] - 0.4 * H, to: marks[2][0] + 0.12 * H })
-  marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - H // tester and glyphs share an empty stage
+  // Tester and glyphs share a stage, until the viewer comes loose at the end of the sheet.
+  const { frame, view } = guides(), high = $('.glyphs__view').offsetHeight
+  marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - parseFloat(getComputedStyle(glyphs).paddingBottom) - high
   const heroTop = title.offsetTop
   rise = heroTop - (portrait ? 84 : 90 * u)
   // The poster waits under the fold until the page starts to move, then catches up.
@@ -80,7 +85,7 @@ function measure() {
   return {
     W, H, u, portrait, end, marks, heroTop, rise,
     canvasH: $('#stage').offsetHeight,
-    threadTop: H / 2 + 7.5 * u - $('.thread__title').offsetHeight / 2,
+    held: { frame: { left: frame.left, top: frame.top - view.top, width: frame.width, height: frame.height }, view: { left: view.left, top: 0, right: view.right, bottom: high } },
     titleBox: title.getBoundingClientRect(), titleSize: parseFloat(getComputedStyle(title).fontSize),
     priceBox: price.getBoundingClientRect(), priceTop: price.offsetTop,
   }
@@ -124,7 +129,7 @@ const show = () => root.classList.remove('loading')
 document.fonts.ready.then(async () => {
   try {
     stage = await createStage({
-      canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show, sound,
+      canvas: $('#stage'), words, prices: priceLines, guides, measure, onFrame, onLoad, onOpen: show, sound,
       poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
       opening: root.classList.contains('loading'), ready: () => greet($('.gate'), sound),

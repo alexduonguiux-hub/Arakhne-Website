@@ -31,7 +31,7 @@ async function download(url, bytes, onLoad) {
   return all.buffer
 }
 
-export async function createStage({ canvas, poster: sheet, words, prices, url, bytes, opening, measure, onLoad, onFrame, onOpen, ready, sound }) {
+export async function createStage({ canvas, poster: sheet, words, prices, guides, url, bytes, opening, measure, onLoad, onFrame, onOpen, ready, sound }) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
   if (!gl) throw Error('WebGL is not available')
   const model = parseModel(await download(url, bytes, onLoad))
@@ -48,7 +48,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     },
   })
   const under = { x: 0, size: 1, near: 1 } // the web below her feet, for the ear
-  const pacer = createWalker([], { sway: () => [0, 0], onStep: p => sound?.step(view.W / 2 + p[0] * under.near * 1513, under.near, true) }) // on the bare page
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
   let waiting = Boolean(intro) // for leave to begin
   const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.dpr, nav); return drapes.trims(nav) } })
@@ -117,7 +116,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
     bill = strokes.length ? createScript(strokes, { begin: 0.75, span: 1.9, mess: 0.4 }) : null
     if (bill) renderer.setScript('prices', bill)
-    L = Object.assign(layout(m), { follow, run, walk, at, start, titleW: m.titleBox.width, bill: bill ?? { begin: 0, end: 0.1 } })
+    L = Object.assign(layout(m), { follow, run, walk, at, start, titleW: m.titleBox.width, guides, bill: bill ?? { begin: 0, end: 0.1 } })
     blank = false
   }
 
@@ -216,30 +215,30 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     return { path, dots: Float32Array.from(out) }
   }
 
-  const lens = (size, wide = 1) => 1.72 * wide * size // focal length the model was drawn for; less is a wider lens
+  const lens = size => 1.72 * size // focal length the model was drawn for
 
   function compose(picture, dt, parallax) {
     const { web, body, motion } = picture, main = motion === silk // not the poster's
     const airy = body?.on === 'page' ? 1 - body.planted : 1 // on the page itself nothing tips
-    const seat = web?.burst ? null : web, held = seat ? seat.hold ?? 1 : 0 // not a web that only flies past
+    const held = web ? web.hold ?? 1 : 0
     const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * lerp(1, 0.45, held * (body ? body.planted : 1))),
       qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * lerp(1, 0.4, held)))
-    const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size, picture.wide)
+    const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size)
     if (web) {
       model.webOpening(web.spin, open)
-      scene.web = { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open, fit: FIT, turn: tilt, motion }
+      scene.web = { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open, fit: FIT, turn: tilt, motion, clip: web.clip, soft: web.soft }
     }
     if (body) {
-      if (seat && motion.awake) {
+      if (web && motion.awake) {
         // She rides whatever the silk under her does.
         const [dx, dy] = motion.at([(body.x - web.x) / web.size, (web.y - body.y) / web.size]), k = web.size * 0.85 * clamp(web.spin * 2 - 1)
         body.x += dx * k; body.y -= dy * k
       }
       if (main) steer(body, dt)
-      const pose = poseFor(body, dt, seat, motion, main ? flare : 0)
+      const pose = poseFor(body, dt, web, motion, main ? flare : 0)
       let { x, y } = body, z = 0
       const loose = body.thread * (1 - body.weave * held) * airy
-      if (seat && loose < 1) {
+      if (web && loose < 1) {
         // On the web she tips with it.
         const r = qrot(tilt, [x - web.x, web.y - y, 0]), w = 1 - r[2] / lens(web.size)
         x = lerp(x, web.x + r[0] / w, 1 - loose); y = lerp(y, web.y - r[1] / w, 1 - loose); z = r[2] * (1 - loose)
@@ -253,7 +252,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       const shift = qrot(turn, pose.offset)
       const tip = model.solve(pose, turn, rotations, translations)
       for (const t of translations) { t[0] += shift[0]; t[1] += shift[1]; t[2] += shift[2] + z / body.size }
-      if (web?.burst) Object.assign(scene.web, { x, y }) // it comes from her
       scene.body = { x, y, size: body.size, focal, fine: body.fine, rotations, translations }
       const w = 1 - ((tip[2] + shift[2]) * body.size) / focal
       scene.tip = { x: x + ((tip[0] + shift[0]) * body.size) / w, y: y - ((tip[1] + shift[1]) * body.size) / w, anchor }
@@ -290,9 +288,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   /** Left to herself she finds things to do. */
   function amuse(dt, { web, body }, calm) {
     if (!body) return
-    const seated = web && !web.burst ? body.weave * (web.hold ?? 1) : 0, hanging = body.thread * (1 - seated) * (1 - body.planted) * (1 - (body.fine || 0)), standing = body.on === 'thread' ? 0 : body.planted * (body.settled ?? 1)
+    const seated = web ? body.weave * (web.hold ?? 1) : 0, hanging = body.thread * (1 - seated) * (1 - body.planted) * (1 - (body.fine || 0)), standing = body.on === 'thread' ? 0 : body.planted * (body.settled ?? 1)
     // Half-way through a web she goes on with it.
-    const weaving = web && !web.burst && body.on === 'thread' && body.weave > 0.5 && body.spin < 0.97 ? 1 : 0
+    const weaving = web && body.on === 'thread' && body.weave > 0.5 && body.spin < 0.97 ? 1 : 0
     whims.step(dt, { calm: calm && !body.rapt && !(body.busy > 0.4) && !(body.flung > 0.05), hanging, standing })
     body.hanging = hanging
     body.y += whims.climb * body.size * hanging
@@ -355,8 +353,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       body.slide = reduced || jump ? 0 : rolled * CYCLE
       // Silk for a web, or for a line of text.
       body.drawing = reduced || jump ? 0 : max(body.weave * body.busy, spinning * (1 - body.planted), body.snip || 0)
-      // The page under her feet moves with the scroll.
-      if (body.on === 'page') Object.assign(body, { walker: pacer, ground: { x: view.W / 2, y: view.priceTop - scrollY, size: body.size } })
     }
 
     // A light pendulum, pushed by the pointer and by scrolling.
@@ -390,12 +386,12 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (writing && body && !reduced) {
       const middle = writing.middle(picture.prices)
       aim += ((middle == null ? 0 : (middle / view.W - 0.5) * 0.4) - aim) * (1 - exp(-dt * 5))
-      body.lean += aim
+      body.lean = (body.lean || 0) + aim
     } else aim = 0
 
     drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, linked: menu.made, ...ground })
     if (poster.step(dt, { still: reduced })) blank = false
-    webNow = picture.web && !picture.web.burst && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
+    webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
       shown = null
@@ -408,7 +404,11 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
         scene.script = { name, x, y, now, radius }
         // Every shot kicks her back a little.
-        scene.strands = script.air(scene.tip, x, y, now, way => { dragline.nudge(clamp(-way * 0.03, -20, 20), -16); sound?.shot(scene.tip.x + way) })
+        scene.strands = script.air(scene.tip, x, y, now, way => {
+          dragline.nudge(clamp(-way * 0.03, -20, 20), -16)
+          if (scene.web && body.on === 'web') silk.kick((body.x - picture.web.x) / picture.web.size, (picture.web.y - body.y) / picture.web.size, clamp(-way * 0.0004, -0.22, 0.22), 0.1, 0.05)
+          sound?.shot(scene.tip.x + way)
+        })
       }
       if (opening && intro.on && scene.tip) spray('title', intro.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
       if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - scrollY)
@@ -433,6 +433,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     return [u, v]
   }
 
+  /** Whether the web can be seen there: behind the glyph viewer it is not let out. */
+  const within = (x, y) => !webNow.clip || (x < webNow.clip[2] && y < webNow.clip[3])
+
   function pick(x, y, reach, take) {
     if (drapes.nav.closest('dialog').open) return drapes.pick(x, y, reach, take, drapes.nav)
     const found = poster.pick(x, y, reach, take) ?? drapes.pick(x, y, reach, take)
@@ -449,7 +452,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       }
       if (near) return { on: 'spider', tap: startle, pull() {}, release() {} }
     }
-    if (!webNow) return null
+    if (!webNow || !within(x, y)) return null
     const hit = web.nearest(...onWeb(x, y), reach / webNow.size)
     if (!hit) return null
     const { size } = webNow
@@ -492,7 +495,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (!hover) cursor('')
     // Brushing past gives the thread, or a strand, a push.
     if (shown?.loose > 0.5 && hypot(e.clientX - shown.x, e.clientY - shown.y) < 0.09 * shown.size) swing.v += clamp(e.movementX / 900, -0.05, 0.05)
-    else if (webNow && hover && hypot(e.movementX, e.movementY) > 6) {
+    else if (webNow && hover && within(e.clientX, e.clientY) && hypot(e.movementX, e.movementY) > 6) {
       const p = onWeb(e.clientX, e.clientY)
       if (web.nearest(...p, 10 / webNow.size)) { sound?.brush(e.clientX); silk.kick(...p, clamp(e.movementX / 60, -0.5, 0.5), clamp(-e.movementY / 60, -0.5, 0.5), 0.022) }
     }

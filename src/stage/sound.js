@@ -115,7 +115,7 @@ export function createSound(folder) {
     frame({ rush, spin, slide, night }) {
       if (!live()) return
       const t = ctx.currentTime, gust = 0.5 + 0.3 * sin(t * 0.43) + 0.2 * sin(t * 1.17 + 2)
-      beds.air.set(0.02 + 0.03 * gust + 0.17 * rush, rush > 0.1 ? 0.07 : 0.3)
+      beds.air.set(0.007 + 0.011 * gust + 0.075 * rush, rush > 0.1 ? 0.07 : 0.3)
       beds.air.filter.frequency.setTargetAtTime(260 + 160 * gust + 1300 * rush, t, 0.1)
       beds.silk.set(min(1.3, 1.3 * spin + 0.05 * rush), 0.05)
       beds.line.set(min(1.6, 2.2 * max(0, abs(slide) - 0.01)), 0.04)
@@ -137,7 +137,7 @@ export function createSound(folder) {
     /** A web flies open. */
     burst(x) {
       if (!live() || !due('burst', 1)) return
-      play(sounds.air, { x, gain: 0.5, rate: 0.9, high: 250, low: 3800, rise: 0.35 })
+      play(sounds.air, { x, gain: 0.3, rate: 0.9, high: 250, low: 3800, rise: 0.35 })
       play(silk(), { x, gain: 0.3, rate: 0.9, rise: 0.08 })
     },
     /** She bites through the thread, and it whips away. */

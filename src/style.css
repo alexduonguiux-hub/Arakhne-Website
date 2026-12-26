@@ -412,7 +412,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .languages { padding-top: calc(100svh - 1.6 * var(--display) - 40px); }
   .languages h3 { margin-top: 32px; }
   .specimens__set { gap: 40px; }
-  .glyphs { grid-template-columns: 1fr; gap: 0; }
+  .glyphs { z-index: 1; grid-template-columns: 1fr; gap: 0; } /* under the stage: the viewer has a ground of its own, and the web is seen on it */
   .glyphs__view { z-index: 1; height: max(56svh, 352px); padding: 74px 0 16px; margin: 0 calc(-1 * var(--pad)); padding-inline: var(--pad); background: var(--bg); border-bottom: 1px solid; }
   @container (width >= 345px) { .glyphs__tabs i { display: block; } }
   .glyphs__tabs { gap: 6px; }

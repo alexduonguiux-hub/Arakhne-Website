@@ -28,7 +28,7 @@ if (sound) setupSound($('.nav__sound'), sound)
 
 // Sections in storyboard order. Each holds its picture while it fills the screen.
 const sections = ['.count', '.myth', '.languages', '.specimens', '.tester', '.thread', '.price', '.faq'].map($)
-const title = $('.hero__title'), hero = $('.hero'), glyphs = $('.glyphs'), poster = $('.poster'), price = $('.price')
+const title = $('.hero__title'), hero = $('.hero'), glyphs = $('.glyphs'), poster = $('.poster'), price = $('.price'), foot = $('.foot')
 const priceLines = [...price.querySelectorAll('.display')], priceRows = [...price.querySelectorAll('li')].map(element => ({ element }))
 let rise = 0
 
@@ -93,10 +93,12 @@ function bounds() {
   // Tester and glyphs share a stage, until the viewer comes loose at the end of the sheet.
   marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - parseFloat(getComputedStyle(glyphs).paddingBottom) - $('.glyphs__view').offsetHeight
   for (const part of parts) Object.assign(part, { from: part.element.offsetTop - 1.5 * H, to: part.element.offsetTop + part.element.offsetHeight + 0.5 * H })
-  return { H, end, marks, priceTop: price.offsetTop }
+  // The last screen: where it begins in the page, how far down it is empty, and how high it is.
+  const { top } = foot.getBoundingClientRect(), last = { top: top + scrollY, room: foot.firstElementChild.getBoundingClientRect().top - top, high: root.scrollHeight - scrollY - top }
+  return { H, end, marks, priceTop: price.offsetTop, foot: last }
 }
 function measure() {
-  const { H, end, marks, priceTop } = bounds(), W = root.clientWidth
+  const { H, end, marks, priceTop, foot } = bounds(), W = root.clientWidth
   const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
   // Everything is measured where it comes to rest.
   title.style.transform = laid = ''
@@ -111,7 +113,7 @@ function measure() {
   const room = letters.parentElement.offsetHeight, tall = letters.offsetHeight, book = $('.specimens__book')
   Object.assign(sliding, { from: $('.specimens').offsetTop, room, way: room - parseFloat(getComputedStyle(book).paddingTop), foot: (room + tall) / 2, tall, up: 98 * u })
   return {
-    W, H, u, portrait, end, marks, heroTop, rise,
+    W, H, u, portrait, end, marks, foot, heroTop, rise,
     canvasH: $('#stage').offsetHeight,
     held: { frame: { left: frame.left, top: frame.top - view.top, width: frame.width, height: frame.height }, view: { left: view.left, top: 0, right: view.right, bottom: high } },
     titleBox: title.getBoundingClientRect(), titleSize: parseFloat(getComputedStyle(title).fontSize),

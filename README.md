@@ -60,6 +60,7 @@ Every push to the default branch is built and put on GitHub Pages by `.github/wo
 | 6 → 7 | Take the thread | the viewer leaves and that web grows until it fills the screen, where it stays to the end of the page; she crawls in over it from the upper left |
 | 7 → 8 | Pricing | the camera closes in on her as she crawls; the first volley of silk throws it back, and she writes the prices on her way across to the lower right, always on the web |
 | 8 → 9 | FAQ | crawls down off the screen; the web stays, fainter, under the questions, and now and then she comes by, across from one side or the other |
+| 9 | The last screen | climbs up over the name into the empty room above it, on a web of her own there, and strolls about; both go with the page |
 
 The opening plays when someone arrives at the top of the page. It is skipped for deep links and for reduced motion; scrolling, clicking or a key speeds it up.
 

@@ -13,7 +13,7 @@ const tones = [CREAM, CREAM, MINT, CREAM, NIGHT, CREAM, CREAM, MINT, MINT, CREAM
 export const CYCLE = 0.257 // metres of thread to one unit of `phase`
 const deg = PI / 180
 // How strong her web is behind each part of the page. It is there to be felt; the text is there to be read.
-const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.1, questions: 0.05 }
+const FAINT = { hero: 0.29, night: 0.38, specimens: 0.2, viewer: 0.15, wide: 0.2, prices: 0.1, questions: 0.05, foot: 0.17 }
 const EDGE = [0.36, 0.17, 0.36, 0.05] // the web of the hero thins out toward the sides, the top and the bottom, over so much of the screen, to so much of it
 const ALONE = 0.55 // and how much of that is left once she has walked out of the picture
 const leaving = (L, walk, from, to) => ramp(L.at(walk) ?? to, from, to)
@@ -60,7 +60,7 @@ export function layout({ W, H, u, portrait, heroTop, rise, titleBox, held, marks
     // Behind the guides of the glyph viewer while that is held.
     strung: strung(W, H, held),
     // Slantwise over the screen, from the hub of the web that comes out of there; and how large she is on it.
-    slant: { w: W / wideWeb.size, h: H / wideWeb.size, from: portrait ? -0.74 : -0.62, to: portrait ? 0.31 : 0.365, low: portrait ? -0.37 : -0.275 }, writer: large.writer, visitor: portrait ? 0.31 : 0.29,
+    slant: { w: W / wideWeb.size, h: H / wideWeb.size, from: portrait ? -0.74 : -0.62, to: portrait ? 0.31 : 0.365, low: portrait ? -0.37 : -0.275 }, writer: large.writer, visitor: portrait ? 0.31 : 0.29, resident: (portrait ? 1180 : 1380) * k,
   }
 }
 
@@ -189,7 +189,7 @@ function rest(L, i, q) {
     case 6: return framed(L)
     case 7: return priced(L, 0)
     case 8: return priced(L, 1, 0, 1, q)
-    case 9: return priced(L, 1, 1, 6, 1 + q, true)
+    case 9: return last(L, q)
     default: return {}
   }
 }
@@ -211,8 +211,9 @@ function burst(L, t) {
   }
 }
 // Her round, a flat figure of eight across the hub, in web metres. She goes by fits and starts, as spiders do.
+const PAUSE = 3.1 // seconds from one stop to the next
 function stroll(L, away) {
-  const time = L.run('stroll', L.at('burst') > STROLL ? 1 - ramp(away, 0.05, 0.3) : 0), pause = 3.1, u = 0.3 * (time - 0.86 * (pause / (2 * PI)) * sin((2 * PI * time) / pause)), wide = L.round
+  const time = L.run('stroll', L.at('burst') > STROLL ? 1 - ramp(away, 0.05, 0.3) : 0), u = 0.3 * (time - 0.86 * (PAUSE / (2 * PI)) * sin((2 * PI * time) / PAUSE)), wide = L.round
   return { x: wide * sin(u), y: 0.17 * wide * sin(2 * u), turn: atan2(cos(u), -0.34 * cos(2 * u)) * ramp(time, 0, 0.7) }
 }
 
@@ -285,6 +286,30 @@ function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
     Object.assign(web, { x: body.x - (x - web.x) * by, y: body.y - (y - web.y) * by, size: web.size * by })
   }
   return { prices: now, web, body, yaw: view.yaw, pitch: view.pitch }
+}
+
+// The last screen is empty but for the name at its foot. When the page has come to it she climbs up over the
+// name into that room, on a web of her own there, and stays, strolling about; both go with the page. Once
+// they are out of sight again the web is back under the questions, and she visits those.
+const REACH = 0.17 // from her middle to the tips of her legs, for each px of her size
+function last(L, q) {
+  const { top, room, high } = L.foot, y = top - L.page, size = min(L.resident, (0.42 * room) / REACH), home = { x: L.W / 2, y: y + 0.53 * room }, bob = 0.05 * room, seen = (L.H - y) / high
+  const come = L.at('last') > 0 ? home.y - bob - REACH * size < L.H : seen > 0.6
+  const picture = priced(L, 1, 1, 6, 1 + q, !come), there = L.follow('last', come && !picture.body ? 1 : 0, 2.4), { web } = picture
+  if (there < 0.5) { L.start('climb', 0); L.start('lounge', 0); return { ...picture, web: { ...web, alpha: web.alpha * (1 - 2 * there) } } }
+  const { s } = L.walk('climb', there === 1 && (seen > 0.7 || L.at('climb') > 0) ? 1 : 0, 0.17)
+  const alpha = lerp(FAINT.questions, FAINT.foot, ramp(seen, 0.55, 0.86)) * (2 * there - 1) // no stronger than theirs as long as there are questions under it
+  return { ...picture, web: { ...home, size: 0.8 * L.wideWeb.size, alpha, edge: EDGE, spin: 1 }, body: s > 0 ? climb(L, home, size, y + high, bob, s) : null }
+}
+function climb(L, home, size, foot, bob, s) {
+  const wide = clamp(L.W / 2 - 0.95 * REACH * size, 0, 0.2 * L.W), low = min(0.17 * wide, bob), deep = foot - home.y + REACH * size, X = [-0.2 * L.W, -0.17 * L.W, -0.5 * wide, 0], Y = [deep, 0.35 * deep, low, 0]
+  const at = t => [bezier(...X, t), bezier(...Y, t)], [x, y] = at(s), [ax, ay] = at(max(0, s - 0.03)), [bx, by] = at(min(1, s + 0.03))
+  // From there on it is her round of the hero again, from the middle to the right.
+  const up = ramp(s, 0.9, 0.995), time = L.run('lounge', up), u = 0.26 * (time - 0.86 * (PAUSE / (2 * PI)) * sin((2 * PI * time) / PAUSE))
+  return {
+    x: home.x + x + wide * sin(u), y: home.y + y - low * sin(2 * u), size, turn: s < 0.97 ? atan2(bx - ax, by - ay) : atan2(wide * cos(u), -2 * low * cos(2 * u)),
+    on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0, rapt: s < 0.99, settled: 0,
+  }
 }
 
 const transitions = [

@@ -347,7 +347,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     // How much the page is on the move.
     const pace = reduced || jump ? 0 : clamp((Math.abs(scrollAt - previous) / max(dt, 1 / 240) / view.H) * 4)
     going += (pace - going) * (1 - exp(-dt * (pace > going ? 12 : 1.6)))
-    Object.assign(L, { going, page: menu.on ? scrollAt : clamp(page, 0, view.end) })
+    Object.assign(L, { going, page: menu.on ? scrollAt : clamp(page, 0, view.end), foot: view.foot })
     const { i, t, q } = locate(scrollAt)
     // In the opening the web of the hero waits for the title.
     const early = i === 0 || (i === 1 && t < 0.25) // the title is still to be seen
@@ -568,7 +568,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   return {
     resize,
     /** Only the end of the page has moved, or what comes after the glyphs, and the page with it `by` so much. */
-    stretch({ marks, end, priceTop }, by = 0) { Object.assign(view, { marks, end, priceTop }); if (scrollAt != null) scrollAt += by },
+    stretch({ marks, end, priceTop, foot }, by = 0) { Object.assign(view, { marks, end, priceTop, foot }); if (scrollAt != null) scrollAt += by },
     openMenu(dialog) {
       menu.open(dialog, shown, view)
       step(0) // the canvas has just moved in the page

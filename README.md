@@ -62,6 +62,8 @@ The source model is not in the repository. Put the export at `model/Vespera-Ink.
 npm run model
 ```
 
+It also draws the markings on her back and belly, those of a garden cross spider, in her own ink dots: `scripts/markings.mjs` says where. On a dark page the dots are light, so there the pale marks are drawn instead of the dark ones.
+
 After a change to the headlines, the menu, the price lines or `cobwebs.json`:
 
 ```bash

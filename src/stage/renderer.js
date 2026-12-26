@@ -20,6 +20,7 @@ attribute vec4 aNormal;
 attribute vec4 aInk;
 uniform bool uMarks;
 uniform vec3 uFine;      // marks: their size, how far they are moved over the skin (metres), and a turn
+uniform float uNight;
 varying vec4 vStroke;
 void main(){
   int slot = int((uMarks ? aInk.y : aPosition.w) + .5)*2;
@@ -28,17 +29,19 @@ void main(){
   if (uMarks && uFine.y > 0.) {
     vec3 u = normalize(cross(n, abs(n.z) < .8 ? vec3(0., 0., 1.) : vec3(1., 0., 0.)));
     float way = 6.283*fract(sin(dot(aPosition.xyz, vec3(.0129, .0782, .0377)))*437.585) + uFine.z;
-    at += (cos(way)*u + sin(way)*cross(n, u))*uFine.y;
+    at += (cos(way)*u + sin(way)*cross(n, u))*min(uFine.y, aInk.w*1e-5);
   }
   vec3 p = rot(q, at) + uBones[slot+1].xyz;
   float nz = rot(q, n).z;
   float r = uMarks ? aPosition.w*uUnit*uFine.x : 0.;
   gl_Position = place(p, -(p.z + 1.08*r)*4.2);
-  float radius = max(uScreen.w, 1.01*r*uObject.z/gl_Position.w);
+  // Some marks are there by day only, some by night only.
+  float seen = !uMarks || aInk.z < .5 ? 1. : aInk.z < 1.5 ? 1. - uNight : uNight;
+  float radius = max(uScreen.w, 1.01*r*uObject.z/gl_Position.w)*seen;
   float extent = ceil(radius + 1.)*2.;
   gl_PointSize = extent;
   float shade = uMarks ? aInk.x/255. : aNormal.w/127.*(1. - .25*pow(max(0., 1. - abs(nz)), 3.));
-  vStroke = vec4(shade, extent, radius, clamp((.64 + nz)*2.6, 0., 1.));
+  vStroke = vec4(shade, extent, radius, clamp((.64 + nz)*2.6, 0., 1.)*seen);
 }`
 
 const spiderFragment = `precision highp float;

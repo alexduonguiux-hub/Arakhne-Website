@@ -4,6 +4,7 @@
 // Layout: uint32 header length, JSON header, then the typed arrays it lists.
 import fs from 'node:fs'
 import zlib from 'node:zlib'
+import { mark } from './markings.mjs'
 
 const glb = fs.readFileSync(new URL('../model/Vespera-Ink.glb', import.meta.url))
 const jsonLength = glb.readUInt32LE(12)
@@ -37,16 +38,14 @@ const pos = [], nrm = [], idx = [], dotPos = [], dotNrm = [], dotInk = []
 const slots = []
 joints.forEach((node, joint) => {
   if (node.mesh == null) return
-  const slot = slots.push(joint) - 1
+  const slot = slots.push(joint) - 1, dots = [], skin = []
   for (const prim of gltf.meshes[node.mesh].primitives) {
     const p = read(prim.attributes.POSITION), n = read(prim.attributes.NORMAL), c = read(prim.attributes.COLOR_0)
     if (prim.material === 1) {
       for (let i = 0; i < p.length; i += 21) {
         let r = 0
         for (let j = 3; j < 21; j += 3) r += Math.hypot(p[i] - p[i + j], p[i + 1] - p[i + j + 1], p[i + 2] - p[i + j + 2])
-        dotPos.push(p[i] * MM, p[i + 1] * MM, p[i + 2] * MM, (r / 7.25) * MM)
-        dotNrm.push(n[i] * 127, n[i + 1] * 127, n[i + 2] * 127, 0)
-        dotInk.push(clamp8(Math.sqrt(c[(i / 3) * 4] / 255) * 255), slot, 0, 0)
+        dots.push({ p: [p[i] * 1e3, p[i + 1] * 1e3, p[i + 2] * 1e3], n: [n[i], n[i + 1], n[i + 2]], r: (r / 7.25) * 1e3, tone: Math.sqrt(c[(i / 3) * 4] / 255) * 255, when: 0, free: 2.55 })
       }
     } else {
       const base = pos.length / 4
@@ -54,8 +53,16 @@ joints.forEach((node, joint) => {
         pos.push(p[i] * MM, p[i + 1] * MM, p[i + 2] * MM, slot)
         nrm.push(n[i] * 127, n[i + 1] * 127, n[i + 2] * 127, Math.sqrt(c[(i / 3) * 4 + 1] / 255) * 127)
       }
-      for (const i of read(prim.indices)) idx.push(base + i)
+      const order = read(prim.indices), corner = i => ({ p: [p[i * 3] * 1e3, p[i * 3 + 1] * 1e3, p[i * 3 + 2] * 1e3], n: [n[i * 3], n[i * 3 + 1], n[i * 3 + 2]] })
+      for (const i of order) idx.push(base + i)
+      for (let i = 0; i < order.length; i += 3) skin.push([corner(order[i]), corner(order[i + 1]), corner(order[i + 2])])
     }
+  }
+  // Dots: place and radius; normal; tone, joint, when it is seen, and how far it may be moved (see markings.mjs).
+  for (const { p, n, r, tone, when, free } of ['Abdomen', 'Carapace'].includes(node.name) ? mark(node.name, dots, skin) : dots) {
+    dotPos.push(...p.map(v => (v / 1e3) * MM), (r / 1e3) * MM)
+    dotNrm.push(...n.map(v => v * 127), 0)
+    dotInk.push(clamp8(tone), slot, when, clamp8(free * 100))
   }
 })
 put('surfacePosition', Int16Array.from(pos, Math.round))

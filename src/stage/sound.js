@@ -14,6 +14,9 @@ export function createSound(folder) {
   let on = true, ctx = null, out = null, sounds = null, beds = null, loading = null, voices = 0, tight = 0, width = 1
   try { on = localStorage.getItem(KEY) !== 'off' } catch { /* no storage, no memory */ }
   const last = {}, watchers = []
+  // First come the type and she herself; the recordings are fetched after that.
+  let fetched = null
+  const turn = new Promise(go => { fetched = go; setTimeout(go, 6000) })
   // Now and then, after a reload above all, a context says that it runs and its clock stands still: nothing is heard.
   let clock = -1, since = 0, deaf = false
   function check() {
@@ -73,7 +76,7 @@ export function createSound(folder) {
     Object.assign(limit.threshold, { value: -14 }); Object.assign(limit.ratio, { value: 6 }); limit.attack.value = 0.002; limit.release.value = 0.18
     out.connect(limit).connect(ctx.destination)
     ctx.onstatechange = changed
-    loading = load().catch(error => console.warn('No sound:', error.message))
+    loading = turn.then(load).catch(error => console.warn('No sound:', error.message))
   }
 
   /** One sound, `x` px across the page; `high` and `low` are filters in Hz, `from` and `long` a part of the recording. */
@@ -115,6 +118,7 @@ export function createSound(folder) {
     get waiting() { return on && (deaf || ctx?.state !== 'running') },
     get levels() { return { voices, state: ctx?.state, ready: Boolean(beds) } },
     loaded: () => loading,
+    fetch: () => fetched(),
     watch(tell) { watchers.push(tell); tell() },
     toggle() {
       // The click that lets it out is not meant to turn it off.

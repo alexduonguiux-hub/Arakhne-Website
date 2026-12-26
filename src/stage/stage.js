@@ -35,12 +35,18 @@ async function download(url, bytes, onLoad) {
   return all.buffer
 }
 
+// The page is not to stand still for all of it at once.
+const breath = () => new Promise(go => setTimeout(go))
+
 export async function createStage({ canvas, poster: sheet, words, prices, guides, url, bytes, opening, measure, onLoad, onFrame, onTitle, onOpen, ready, sound }) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, stencil: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
   if (!gl) throw Error('WebGL is not available')
   const model = parseModel(await download(url, bytes, onLoad))
+  sound?.fetch()
+  await breath()
   const { header } = model
   const web = createWeb(model, FIT), silk = web.createMotion(), dragline = createThread()
+  await breath()
   const renderer = createRenderer(gl, model, web)
   const limbs = createHang(), whims = createWhims()
   const walker = createWalker(web.footholds, {
@@ -52,6 +58,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     },
   })
   const under = { x: 0, size: 1, near: 1 } // the web below her feet, for the ear
+  await breath()
   const title = createTitle({ renderer, web, words, full: !/[?&]title=outline\b/.test(location.search) })
   const intro = opening ? createIntro({ title, onEnd: onOpen }) : null
   let waiting = Boolean(intro) // for leave to begin
@@ -67,7 +74,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     },
   })
 
+  await breath()
   const drapes = createDrapes(words)
+  await breath()
 
   const still = matchMedia('(prefers-reduced-motion: reduce)'), finger = matchMedia('(hover: none)')
   let view = { W: 0, H: 0, dpr: 1, soft: 1 }, L = null, scrollAt = null, page = 0, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
@@ -325,7 +334,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     if (!reduced) clock += dt
     menu.step(dt)
     // Behind the menu everything stays as it was.
-    page = scrollY // asked once, before anything is changed: later it would cost the browser a layout
+    // All that has to be asked of the page is asked here, before the frame changes anything on it: later it would cost the browser a layout.
+    page = scrollY; drapes.look(); poster.look()
     const target = menu.on && scrollAt != null ? scrollAt : clamp(page, 0, view.end)
     const jump = scrollAt == null || Math.abs(target - scrollAt) > view.H * 6, previous = jump ? target : scrollAt
     // Follow the page closely, and a finger closer still, or the picture drags behind it; jump when it moves by several screens at once.
@@ -548,6 +558,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
 
   resize()
   raf = requestAnimationFrame(tick)
+  // The veils further down the page fall into place in between.
+  const later = window.requestIdleCallback ?? (go => setTimeout(go, 40))
+  later(function spare() { if (!drapes.settle(50) || !poster.settle(50)) later(spare) })
   if (intro) Promise.resolve(ready?.()).then(() => { waiting = false })
   return {
     resize,

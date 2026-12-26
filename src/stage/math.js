@@ -1,4 +1,6 @@
-export const { sin, cos, PI, min, max, hypot, atan2, abs, exp, sign, floor } = Math
+export const { sin, cos, PI, min, max, atan2, abs, exp, sign, floor } = Math
+/** Of up to four, as quaternions are; the one of the browser is many times slower, for it guards against numbers there are none of here. */
+export const hypot = (x, y = 0, z = 0, w = 0) => Math.sqrt(x * x + y * y + z * z + w * w)
 export const clamp = (x, a = 0, b = 1) => min(b, max(a, x))
 export const lerp = (a, b, t) => a + (b - a) * t
 export const smooth = x => ((x = clamp(x)), x * x * (3 - 2 * x))

@@ -64,14 +64,14 @@ export function createDrapes(words) {
       sheets: spot.sheets.map(s => ({ ...s, a: s.a.map(down), b: s.b.map(down), pull: down(s.pull) })),
     })
     const wisps = createWisps(tatters(cobweb, spot.sheets), 1 + n * 977)
-    const canvas = document.createElement('canvas')
+    // Two layers: the sheets, which seldom move, and over them the loose veils, which always do.
+    const canvas = document.createElement('div'), [sheet, veil] = [0, 1].map(() => canvas.appendChild(document.createElement('canvas')))
     canvas.className = 'cobweb'
     canvas.setAttribute('aria-hidden', 'true')
     // On the menu each comes after its link, and fades with it.
     if (home === nav) links.find(a => a.textContent.toUpperCase() === spot.text)?.after(canvas)
     else home.append(canvas)
-    // `sheet` keeps the cobweb as it is at rest, to go under the moving veils.
-    const drape = { spot, home, canvas, sheet: document.createElement('canvas'), cobweb, wisps, box, middle, em: 0, word: -1, spun: 1, on: false, visible: false, stale: true, colours: '', topAt: null, kept: false }
+    const drape = { spot, home, canvas, sheet, veil, cobweb, wisps, box, middle, at: [0, 0], drawn: 0, em: 0, word: -1, spun: 1, on: false, visible: false, stale: true, colours: '', topAt: null }
     // Several reports may come at once; the last one holds.
     new IntersectionObserver(seen => { drape.visible = seen.at(-1).isIntersecting; drape.topAt = null }, { rootMargin: '10% 0px' }).observe(canvas)
     return [drape]
@@ -115,7 +115,7 @@ export function createDrapes(words) {
     for (const { x, y, scale, start, glyphs } of set) for (const [, , contours] of glyphs) {
       const px = v => (x + (v - start) * scale - d.left) * dpr, py = v => (y - v * scale - d.top) * dpr, placed = contours.map(c => c.map(s => s.map((v, j) => (j % 2 ? py(v) : px(v)))))
       const xs = placed.flat().map(s => s.at(-2)), ys = placed.flat().map(s => s.at(-1))
-      if (max(...xs) < 0 || min(...xs) > d.canvas.width || max(...ys) < 0 || min(...ys) > d.canvas.height) continue
+      if (max(...xs) < 0 || min(...xs) > d.veil.width || max(...ys) < 0 || min(...ys) > d.veil.height) continue
       for (const contour of placed) {
         contour.forEach((p, i) => { if (!i) path.moveTo(...p); else if (p.length === 2) path.lineTo(...p); else path.quadraticCurveTo(...p) })
         path.closePath()
@@ -171,7 +171,7 @@ export function createDrapes(words) {
         const at = place(range, d.home.getBoundingClientRect(), d.home), em = (d.em = at.scale * outlines.unitsPerEm)
         const left = at.x + box.left * em, top = at.y - box.top * em, x = Math.floor(left), y = Math.floor(top)
         const width = Math.ceil((box.right - box.left) * em) + 1, height = Math.ceil((box.top - box.bottom) * em) + 1
-        canvas.width = d.sheet.width = Math.round(width * dpr); canvas.height = d.sheet.height = Math.round(height * dpr)
+        d.veil.width = d.sheet.width = Math.round(width * dpr); d.veil.height = d.sheet.height = Math.round(height * dpr)
         Object.assign(canvas.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` })
         // The middle of the net on this canvas.
         d.x = left - x + (d.middle[0] - box.left) * em; d.y = top - y + (box.top - d.middle[1]) * em
@@ -179,7 +179,7 @@ export function createDrapes(words) {
         d.word = (d.home === nav ? links : words).indexOf(range.startContainer.parentNode)
         if (!set.has(d.home)) set.set(d.home, lines(d.home))
         d.shape = letters(d, set.get(d.home))
-        d.stale = true; d.topAt = null; d.kept = false
+        d.stale = true; d.topAt = null; d.drawn = 0
       }
     },
     /** The stout threads over the hero title, or the menu, in px from its corner, for the strands that lay them. */
@@ -199,6 +199,10 @@ export function createDrapes(words) {
       }
       return null
     },
+    /** Where they are on the screen. Asked before the frame changes anything on the page, when the browser still knows. */
+    look() { for (const d of drapes) if (seen(d)) { const { left, top } = d.canvas.getBoundingClientRect(); d.at = [left, top] } },
+    /** Lets veils that nobody has seen yet hang for a while; true once all of them have. */
+    settle(rounds) { return drapes.every(d => d.wisps.settle(0) || (d.wisps.settle(rounds), false)) },
     /** `moved` is how far the page has scrolled since the last frame, in px; `made` and `linked` tell how far a word of the title, or of the menu, is, while it is being spun. */
     step(dt, { moved, still, made, linked, ...ground }) {
       wind += ((dt && !still ? clamp(moved / dt / 900, -1.6, 1.6) : 0) - wind) * min(1, dt * 12)
@@ -213,7 +217,7 @@ export function createDrapes(words) {
         motion.step(dt)
         if (!shown) continue
         // The veils are pulled through the air by the scroll.
-        const { top, left } = d.canvas.getBoundingClientRect(), aside = d.topAt == null ? 0 : left - d.leftAt, far = d.topAt == null || Math.abs(top - d.topAt) > 900 ? 0 : top - d.topAt
+        const [left, top] = d.at, aside = d.topAt == null ? 0 : left - d.leftAt, far = d.topAt == null || Math.abs(top - d.topAt) > 900 ? 0 : top - d.topAt
         d.topAt = top; d.leftAt = left
         // Pushed along with its line, it trails behind.
         if (aside && !still && d !== inHand && d.home !== nav) motion.kick(0, 0, clamp((-aside / d.em) * METRES, -0.05, 0.05), 0, 0.3)
@@ -222,18 +226,21 @@ export function createDrapes(words) {
         const idle = !d.stale && !airy
         if (idle && still) continue
         if (d !== inHand && (motion.awake || making || idle || airy) && (idle ? tick % 4 : (tick + n) % 2)) continue
-        const x = d.x * dpr, y = d.y * dpr, size = d.em * dpr, { width, height } = d.canvas
+        const x = d.x * dpr, y = d.y * dpr, size = d.em * dpr, { width, height } = d.veil
         const look = { x, y, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, dust: 0.66, ink, bite, shape: d.shape, spun: d.spun,
           // Until its word has filled in, all of the silk lies on the bare page.
           paper: making && making.filled < 1 ? blend(ink, paper, making.filled) : paper }
-        const ctx = d.canvas.getContext('2d'), sheets = on => { on.clearRect(0, 0, width, height); d.cobweb.draw(on, { ...look, size: size / METRES, haze: size / 420 }) }
-        // Sheets that move are drawn afresh; once they are at rest one copy serves from then on.
-        if (d.stale) { sheets(ctx); d.kept = false } else {
-          if (!d.kept) { sheets(d.sheet.getContext('2d')); d.kept = true }
-          ctx.clearRect(0, 0, width, height)
-          ctx.drawImage(d.sheet, 0, 0)
+        // To draw the sheets is most of the work. While they are spun, or in a hand, it is done every time; the
+        // wind of a scroll only rocks them, and every fourth frame shows that well enough.
+        if (!d.drawn || (d.stale && (making || d === inHand || tick - d.drawn > 3))) {
+          const on = d.sheet.getContext('2d')
+          on.clearRect(0, 0, width, height)
+          d.cobweb.draw(on, { ...look, size: size / METRES, haze: size / 420 })
+          d.stale = false; d.drawn = tick
         }
-        d.stale = false; d.colours = colours
+        const ctx = d.veil.getContext('2d')
+        ctx.clearRect(0, 0, width, height)
+        d.colours = colours
         d.wisps.draw(ctx, { ...look, size: size * WIDTH })
       }
     },

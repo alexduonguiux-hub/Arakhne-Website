@@ -16,7 +16,7 @@ export function createPoster({ card, stage, cover }, { canvas, paint, onStep }) 
   const walker = createWalker([], { sway: () => [0, 0], onStep: p => { const r = card.getBoundingClientRect(); onStep?.(r.left + w / 2 + p[0] * BODY * c) } }) // no strands to look for: a foot goes where she wants it
   const cobweb = createCobweb({ width: W / SIZE, left: -(W / 2 + HUB[0]) / SIZE, top: (W / ratio / 2 + HUB[1]) / SIZE }), wisps = createWisps()
   const sheet = document.createElement('canvas') // the cobwebs as last drawn, under the moving veils
-  let c = 1, w = 0, h = 0, dpr = 1, visible = false, tick = 0, stale = true, topAt = null, since = 0, pace = 1 / 60
+  let c = 1, w = 0, h = 0, dpr = 1, visible = false, tick = 0, stale = true, top = 0, topAt = null, since = 0, pace = 1 / 60
   new IntersectionObserver(seen => { visible = seen.at(-1).isIntersecting; stale = true; topAt = null }, { rootMargin: '20% 0px' }).observe(card)
 
   const local = (x, y) => {
@@ -48,13 +48,15 @@ export function createPoster({ card, stage, cover }, { canvas, paint, onStep }) 
       if (take) motion.take(hit)
       return { on: 'silk', pull: (dx, dy) => motion.pull(dx / size, -dy / size), release: () => motion.release() }
     },
+    look() { if (visible) ({ top } = card.getBoundingClientRect()) },
+    settle: wisps.settle,
     step(dt, { still }) {
       const shaking = cobweb.motion.awake
       cobweb.motion.step(dt)
       if (!visible) return false
       if (!still) { crawl.step(dt); since += dt }
       // The poster is pulled through the air by the scroll.
-      const { top } = card.getBoundingClientRect(), moved = topAt == null || Math.abs(top - topAt) > h ? 0 : top - topAt
+      const moved = topAt == null || Math.abs(top - topAt) > h ? 0 : top - topAt
       topAt = top
       const airy = !still && dt > 0 && wisps.step(dt, -moved / dt / w)
       const mx = SIDE * w * dpr, my = ENDS * w * dpr, redraw = shaking || stale

@@ -51,7 +51,7 @@ def outline(source, weight, text, features):
 shapes = lambda words: [[contours for _, _, contours in word] for word in words]
 title = plain(re.search(r'hero__title">(.*?)</h1>', page, re.S).group(1))
 menu = [plain(t) for t in re.findall(r'<a href="#\w+">([^<]*)</a>', re.search(r'id="menu".*?</dialog>', page, re.S).group(0))]
-prices = re.findall(r'<p class="display( italic)?">([^<]*)</p><a class="btn"', page)
+prices = [(slanted, plain(name), plain(price)) for slanted, name, price in re.findall(r'<p class="display( italic)?">([^<]*)<span>([^<]*)</span></p><a class="btn"', page)]
 # Headlines with cobwebs, besides the title: where to find each in the page, and its text in index.html.
 headlines = {
     '.count p:not(.count__end)': r'<p class="display italic">(.*?)</p>', '.count__end': r'count__end">(.*?)</p>',
@@ -65,8 +65,13 @@ data = {
     'headlines': [],
     'title': {'words': title.split(), 'outlines': shapes(outline(upright, 400, title, {}))},
     'menu': [{'text': t, 'outlines': shapes(outline(upright, 400, t, {}))[0], 'slanted': shapes(outline(italic, 400, t, {}))[0]} for t in menu], # slanted under the pointer
-    'prices': [{'text': plain(t), 'outlines': shapes(outline(italic if slanted else upright, 400, plain(t), {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0}))[0]} for slanted, t in prices],
+    'prices': [],
 }
+# The price has a line of its own on a narrow screen: `price` says which glyph it begins with, and where.
+for slanted, name, price in prices:
+    line, = outline(italic if slanted else upright, 400, name + price, {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0})
+    first = next(i for i, (cluster, _, _) in enumerate(line) if cluster == len(name))
+    data['prices'].append({'text': name + price, 'price': [first, line[first][1]], 'outlines': [contours for _, _, contours in line]})
 for where, pattern in headlines.items():
     text = plain(re.search(pattern, page, re.S).group(1))
     data['headlines'].append({'in': where, 'words': text.split(), 'outlines': outline(italic if spots[where] else upright, 400, text, {'zero': 1} if 'specimens' in where else {})})

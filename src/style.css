@@ -186,6 +186,7 @@ html { touch-action: pan-y pinch-zoom; }
 
 /* Old cobwebs over the headlines (src/stage/drapes.js) */
 .cobweb { position: absolute; pointer-events: none; }
+.cobweb canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 main .cobweb { opacity: .48; }
 .loading .cobweb { visibility: visible; }
 .languages h2, .specimens__set .display { position: relative; }
@@ -238,8 +239,7 @@ main .cobweb { opacity: .48; }
   position: relative;
   container-type: inline-size;
   aspect-ratio: 464 / 682.05;
-  /* One old sheet in two pictures: printed black here, and bare in the letters. */
-  background: var(--night) url(/paper/ink.webp) 0 0 / 100% 100%;
+  background: var(--night) 0 0 / 100% 100%;
   color: var(--cream);
   will-change: transform;
 }
@@ -258,11 +258,14 @@ main .cobweb { opacity: .48; }
   --room: 4cqw;
   margin: calc(-1 * var(--room));
   padding: var(--room);
-  background: var(--cream) url(/paper/bare.webp) calc(var(--room) - var(--x) / 464 * 100cqw) calc(var(--room) - var(--y) / 464 * 100cqw) / 100cqw auto no-repeat;
+  background: var(--cream) calc(var(--room) - var(--x) / 464 * 100cqw) calc(var(--room) - var(--y) / 464 * 100cqw) / 100cqw auto no-repeat;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
+/* One old sheet in two pictures: printed black, and bare in the letters. They wait until she has come. */
+:is(:root:not(.js), [data-stage]) .poster { background-image: url(/paper/ink.webp); }
+:is(:root:not(.js), [data-stage]) .poster__letters span { background-image: url(/paper/bare.webp); }
 .poster figcaption {
   position: absolute;
   left: 3.95cqw;
@@ -362,7 +365,8 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .glyphs__sheet h3 { height: 28px; display: flex; gap: 10px; align-items: center; margin-bottom: 20px; text-box: normal; }
 .glyphs__sheet h3 span { opacity: .5; }
 .glyphs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(48px, 62 * var(--u)), 1fr)); margin-bottom: 56px; border: solid; border-width: 1px 0 0 1px; }
-.glyphs__grid button { display: grid; place-items: center; aspect-ratio: 1; border: solid var(--ink); border-width: 0 1px 1px 0; font: var(--style) var(--weight) max(24px, 32 * var(--u))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; }
+/* Square by its padding: with `aspect-ratio` Safari forgets to centre the letter each time only that button is laid out anew, as under the pointer. */
+.glyphs__grid button { display: flex; justify-content: center; padding: calc(50% - .5em) 0 calc(50% - .5em - 1px); border: solid var(--ink); border-width: 0 1px 1px 0; font: var(--style) var(--weight) max(24px, 32 * var(--u))/1 'Zen Arakhne', serif; font-feature-settings: 'rclt' 0; }
 .glyphs__grid button:focus-visible { outline-offset: -5px; }
 
 /* Over the corner of the sheet: on to the prices, or back to the tester (src/ui/jump.js). */
@@ -427,7 +431,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .folds .is-open .faq__a .text { opacity: 1; translate: 0; transition-delay: .12s, 0s; }
 .faq .text { padding: 0 0 calc(40 * var(--u)); font-size: max(20px, 28 * var(--u)); line-height: 1.12; letter-spacing: 0; text-box: normal; max-width: calc(25% + 5px + 30em); margin-left: 0; padding-left: calc(25% + 5px); animation: answer .45s both; }
 @keyframes answer { from { opacity: 0; translate: 0 8px; } }
-.faq footer { margin-top: auto; padding-top: 72px; text-align: center; }
+.faq footer { margin-top: auto; padding-top: 72px; text-align: center; line-height: 1.5; }
 
 /* Menu */
 .menu { position: fixed; inset: 0; overflow: hidden; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
@@ -480,10 +484,15 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
   .tester__controls input { flex: 1; }
   .tester__controls .btn + .btn { margin-left: -10px; }
   .price { padding-top: 88px; }
-  .price li { flex-direction: column; align-items: flex-start; padding: 22px 0; gap: 14px; }
-  .price .end { display: grid; justify-content: end; justify-items: start; } /* the button starts where its text starts */
-  .price .display { font-size: calc((100vw - 2 * var(--pad)) / 7.75); } /* as wide as “Complete*$609” */
-  .price .note { align-items: center; gap: 32px; }
+  /* The price has a line of its own; the button stands at the right edge, level with it. */
+  .price li { padding: 22px 0; }
+  .price li:not(.note) { justify-content: space-between; }
+  .price .end .display { margin-left: auto; }
+  .price .display { font-size: min(var(--display), (100vw - 2 * var(--pad) - 84px) / 5.24); line-height: .84; } /* “Complete” and a button fill the line */
+  .price .display span { display: block; }
+  .price .note { gap: 32px; }
+  .price__all { width: 100%; justify-content: center; }
+  .price__all .btn { flex: 0 1 140px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }

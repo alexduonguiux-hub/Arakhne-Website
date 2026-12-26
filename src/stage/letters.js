@@ -44,10 +44,15 @@ function dots(line, gap) {
   return out
 }
 
-/** Texts as strokes: [{ word, glyph, path, points }], in px from the corner of `box`: the contour with its corners, and points along it. */
-const strokes = (elements, glyphs, box, gap) => elements.flatMap((element, word) => {
-  const at = place(contents(element), box, element)
-  return glyphs[word].flatMap((contours, glyph) => contours.map(contour => { const path = flatten(contour, at); return { word, glyph, path, points: dots(path, gap) } }))
+/**
+ * Texts as strokes: [{ word, glyph, path, points }], in px from the corner of `box`: the contour with its corners, and points along it.
+ * `ends[word]` are the first glyph and the place of an end that has an element of its own, and maybe a line.
+ */
+const strokes = (elements, glyphs, box, gap, ends = []) => elements.flatMap((element, word) => {
+  const [first, begin] = ends[word] ?? [Infinity], start = place(contents(ends[word] ? element.firstChild : element), box, element)
+  const end = ends[word] && place(contents(element.lastChild), box, element)
+  if (end) end.x -= begin * end.scale
+  return glyphs[word].flatMap((contours, glyph) => contours.map(contour => { const path = flatten(contour, glyph < first ? start : end); return { word, glyph, path, points: dots(path, gap) } }))
 }).filter(s => s.points.length > 3)
 
 export const titleStrokes = (words, box, gap) => (words.length === outlines.title.words.length ? strokes(words, outlines.title.outlines, box, gap) : [])
@@ -55,6 +60,6 @@ export const titleStrokes = (words, box, gap) => (words.length === outlines.titl
 /** Lines of text, if the page still says what the outlines were made from. */
 const lineStrokes = known => (lines, box, gap) => {
   const same = lines.length === known.length && lines.every((l, i) => l.textContent.toUpperCase() === known[i].text)
-  return same ? strokes(lines, known.map(p => p.outlines), box, gap) : []
+  return same ? strokes(lines, known.map(p => p.outlines), box, gap, known.map(p => p.price)) : []
 }
 export const priceStrokes = lineStrokes(outlines.prices), menuStrokes = lineStrokes(outlines.menu)

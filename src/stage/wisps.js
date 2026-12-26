@@ -81,35 +81,45 @@ export function createWisps(tatters = POSTER, seed = 97) {
   const n = at.length / 2, now = Float32Array.from(at), was = Float32Array.from(at)
   let blow = 0, stir = 0, phase = 0, slow = 0
 
+  // The links as plain rows of numbers, which is several times as quick to go through: from where to
+  // where in `now`, how long, how far each end gives way, and whether it only pulls.
+  const real = links.filter(([a, b]) => !(held[a] && held[b])), count = real.length
+  const from = Int32Array.from(real, l => l[0] * 2), to = Int32Array.from(real, l => l[1] * 2), rest = Float64Array.from(real, l => l[2]), slack = Uint8Array.from(real, l => (l[3] ? 0 : 1))
+  const give = (l, end) => (held[l[end]] ? 0 : (l[3] ? 1 : 0.35) / ((held[l[0]] ? 0 : 1) + (held[l[1]] ? 0 : 1)))
+  const giveA = Float64Array.from(real, l => give(l, 0)), giveB = Float64Array.from(real, l => give(l, 1)), still = Uint8Array.from(held, Number), beats = Float64Array.from(beat), pushes = Float64Array.from(push)
+
   function advance(h) {
     for (const [i, place] of ties) { const [x, y] = place(); now[i * 2] = was[i * 2] = x; now[i * 2 + 1] = was[i * 2 + 1] = y }
-    const gust = 0.06 + 0.52 * stir, keep = 1 - DRAG * h
+    const gust = 0.06 + 0.52 * stir, keep = 1 - DRAG * h, way = blow < 0 ? -1 : 1
     for (let i = 0; i < n; i++) {
-      if (held[i]) continue
-      const x = now[i * 2], y = now[i * 2 + 1], p = beat[i]
+      if (still[i]) continue
+      const x = now[i * 2], y = now[i * 2 + 1], p = beats[i]
       // Eddies run along with the wind, so a wave travels down every strand.
-      const run = blow < 0 ? -y : y
-      const wx = gust * (0.62 * sin(phase - run * 13 + p) + 0.38 * sin(phase * 1.73 - run * 21 + p * 2.3)) + 0.05 * sin(slow * 0.8 + y * 3)
-      const wy = blow + gust * 0.45 * sin(phase * 1.31 + x * 11 + p * 1.7)
-      const nx = x + (x - was[i * 2]) * keep + (DRAG * wx + GRAVITY * push[i]) * h * h
+      const run = way * y
+      const wx = gust * (0.62 * Math.sin(phase - run * 13 + p) + 0.38 * Math.sin(phase * 1.73 - run * 21 + p * 2.3)) + 0.05 * Math.sin(slow * 0.8 + y * 3)
+      const wy = blow + gust * 0.45 * Math.sin(phase * 1.31 + x * 11 + p * 1.7)
+      const nx = x + (x - was[i * 2]) * keep + (DRAG * wx + GRAVITY * pushes[i]) * h * h
       const ny = y + (y - was[i * 2 + 1]) * keep + (DRAG * wy + GRAVITY) * h * h
       was[i * 2] = x; was[i * 2 + 1] = y; now[i * 2] = nx; now[i * 2 + 1] = ny
     }
-    for (let round = 0; round < 7; round++) for (const [a, b, rest, firm] of links) {
-      const dx = now[b * 2] - now[a * 2], dy = now[b * 2 + 1] - now[a * 2 + 1], d = hypot(dx, dy) || 1e-6
-      if (!firm && d < rest) continue
-      const wa = held[a] ? 0 : 1, wb = held[b] ? 0 : 1
-      if (!(wa + wb)) continue
-      const k = ((d - rest) / d / (wa + wb)) * (firm ? 1 : 0.35)
-      now[a * 2] += dx * k * wa; now[a * 2 + 1] += dy * k * wa
-      now[b * 2] -= dx * k * wb; now[b * 2 + 1] -= dy * k * wb
+    for (let round = 0; round < 7; round++) for (let l = 0; l < count; l++) {
+      const a = from[l], b = to[l], dx = now[b] - now[a], dy = now[b + 1] - now[a + 1], d = Math.sqrt(dx * dx + dy * dy) || 1e-6, long = rest[l]
+      if (slack[l] && d < long) continue
+      const k = (d - long) / d, ka = k * giveA[l], kb = k * giveB[l]
+      now[a] += dx * ka; now[a + 1] += dy * ka
+      now[b] -= dx * kb; now[b + 1] -= dy * kb
     }
   }
-  for (let i = 0; i < 500; i++) advance(1 / 120)
+  // They have been hanging there for a while. That is worked out bit by bit when there is time for it (true
+  // once it is done), or at the latest when they are looked at.
+  let ahead = 500
+  const settle = (rounds = ahead) => { for (rounds = min(rounds, ahead); rounds > 0; rounds--) { advance(1 / 120); ahead-- } return !ahead }
 
   return {
+    settle,
     /** `wind` is the air passing the poster, in widths a second; `jolt` shakes it. True while they are properly in the air. */
     step(dt, wind) {
+      if (ahead) settle()
       dt = min(dt, 0.034)
       blow += (clamp(wind, -4.5, 4.5) - blow) * (1 - exp(-dt * 14))
       // The air stays troubled for a while after the poster has stopped.
@@ -120,6 +130,7 @@ export function createWisps(tatters = POSTER, seed = 97) {
     },
     /** `size` is px per poster width and x, y the origin on the canvas; the rest is as for the cobwebs. */
     draw(ctx, { x, y, size, unit, paper, ink, shape, spun = 1, dust = 1 }) {
+      if (ahead) settle()
       const place = (run, i, k) => {
         const a = run[i] * 2 + k, b = run[i + 1] * 2 + k, g = run[i + 2], h = run[i + 3]
         return (k ? y : x) + (mix(mix(now[a], now[a + 2], h), mix(now[b], now[b + 2], h), g) + run[i + 4 + k]) * size

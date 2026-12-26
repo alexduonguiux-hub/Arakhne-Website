@@ -42,7 +42,8 @@ npm run build
 | Beat | Section | What she does |
 |---|---|---|
 | – | Opening | swings down and shoots the hero title out of silk, contour by contour |
-| 0 → 1 | Hero | runs down the thread, spins the web (Weave), walks off to the lower left while the title climbs |
+| 0 | Hero | the moment the title is whole the camera swings round her and her web flies open; she takes hold of it, cuts the thread at her tail and strolls about on it |
+| 0 → 1 | Hero | comes down with her web and crawls off it to the lower left while the title climbs |
 | 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame |
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |

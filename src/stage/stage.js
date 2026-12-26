@@ -11,7 +11,7 @@ import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
 import { createHang, STARTLE } from './hang.js'
 import { LEGS, bend } from './legs.js'
-import { CYCLE, frame, isNight, layout, tone } from './story.js'
+import { BURST, CYCLE, frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, easeOut, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
 
 const FIT = [0.65, 1.07] // the design gathers the outer web sideways into a near circle
@@ -74,6 +74,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const p = (paces[key] ??= { s: 0 })
     return (p.s = tempo.instant ? goal : p.s + clamp(goal - p.s, -4 * rate * tempo.dt, rate * tempo.dt))
   }
+  /** A clock that only runs on; without motion it stands still. */
+  const run = (key, rate) => ((paces[key] ??= { s: 0 }).s += tempo.instant ? 0 : rate * tempo.dt)
   /** A walk along a path: her own pace, faster when the page has run ahead; she turns to walk back. */
   function walk(key, goal, rate, hurry = 0) {
     const p = (paces[key] ??= { s: goal, v: 0, back: 0, idle: 0 })
@@ -106,7 +108,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
     bill = strokes.length ? createScript(strokes, { begin: 0.75, span: 1.9, mess: 0.4 }) : null
     if (bill) renderer.setScript('prices', bill)
-    L = Object.assign(layout(m), { follow, walk, at, start, titleW: m.titleBox.width, bill: bill ?? { begin: 0, end: 0.1 } })
+    L = Object.assign(layout(m), { follow, run, walk, at, start, titleW: m.titleBox.width, bill: bill ?? { begin: 0, end: 0.1 } })
     blank = false
   }
 
@@ -152,6 +154,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       }
     } else limbs.reset()
     if (planted > 0 && ground) {
+      if (tempo.instant) { feet.reset(); dt = 0 } // she just stands there, wherever she is
       const walk = feet.update({
         x: (body.x - ground.x) / ground.size, y: (ground.y - body.y) / ground.size, turn: body.turn, size: body.size / ground.size,
       }, dt, clock, header.center[2], fright)
@@ -269,6 +272,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     Object.assign(tempo, { dt: menu.on ? 0 : dt, instant: reduced || tempo.settling })
 
     const { i, t, q } = locate(scrollAt)
+    // In the opening the web of the hero waits for the title.
+    if (intro?.on && !reduced && i === 0 && !menu.on) start('burst', max(0, intro.now - intro.script.end - BURST))
     let picture = frame(L, i, t, q), opening = intro?.on
     if (opening) {
       if (reduced || i > 0) intro.finish()

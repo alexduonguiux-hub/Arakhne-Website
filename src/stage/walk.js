@@ -63,7 +63,7 @@ export function createWalker(footholds, { sway, onStep }) {
     const step = max(dt, 1 / 240)
     const vx = clamp((body.x - before.x) / step, -1.4, 1.4), vy = clamp((body.y - before.y) / step, -1.4, 1.4)
     const spin = clamp((body.turn - before.turn) / step, -7, 7)
-    if (!same) for (const f of feet) f.at = null
+    if (!same) for (const f of feet) f.at = f.to = null
     last = { ...body }
 
     // Turning on the spot also covers ground, at the radius of the feet.

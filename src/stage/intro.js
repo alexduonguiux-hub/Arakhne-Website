@@ -46,7 +46,7 @@ export function createIntro({ renderer, words, onEnd }) {
       body.phase -= fall / (CYCLE * body.size)
       aim += ((middle == null ? 0 : (middle / L.titleW - 0.5) * 0.34) - aim) * 0.07
       body.lean = (body.lean || 0) + 0.62 * (1 - e) * cos(now * 4.4) + aim
-      body.weave = ramp(now, 0.85, 1.15) * (1 - ramp(now, script.end - 0.3, script.end + 0.35))
+      body.weave = max(body.weave, ramp(now, 0.85, 1.15) * (1 - ramp(now, script.end - 0.3, script.end + 0.35)))
       body.spin = clamp((now - 1) / (script.end - 0.9))
       body.busy = ramp(now, 0, 0.25) * (1 - ramp(now, script.end - 0.1, script.end + 0.9))
       return { ...picture, body, yaw: picture.yaw + 1.7 * (1 - e) }

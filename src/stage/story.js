@@ -47,6 +47,7 @@ export function layout({ W, H, u, portrait, heroTop, threadTop }) {
     threadBody: hang(threadTop + 58 * k, 2018 * hung),
     priceBody: hang(priceY, 2018 * hung),
     menuBody: { ...hang(portrait ? 0.3 * H : 0.4 * H, portrait ? 1650 : 1900), x: W * (portrait ? 0.76 : 0.74) }, // when the menu finds her away
+    round: min(0.2, (0.21 * W) / (1513 * k)), // how far she strolls to either side in the hero
     // The lower right corner of the screen, from the hub of the dark web.
     corner: { x: W / 2 / specimenWeb.size, y: -(0.445 * H) / specimenWeb.size },
   }
@@ -92,7 +93,7 @@ const pale = (L, q) => ({ ...L.specimenWeb, size: L.specimenWeb.size * (1 + 0.07
 
 function rest(L, i, q) {
   switch (i) {
-    case 0: return { body: hang(L.heroBody) }
+    case 0: return hero(L, 0)
     case 1: return hero(L, 1)
     case 2: { const web = count(L, q); return { web, body: leaving(L, web, 2), yaw: 0.16 * q } }
     case 3: return { body: myth(L, q), yaw: 0.5 * sin(PI * q) }
@@ -110,20 +111,39 @@ const leaving = (L, web, goal) => {
   return s > 1.98 ? null : { ...heroWalk(L, web, s, flip), on: 'web', phase: 0, weave: 1, spin: 1, planted: 1, thread: 0 }
 }
 
-// 1 → 2: she runs down her thread, spins the web and walks off to its lower left,
-// all while the title keeps climbing with the scroll.
-function hero(L, t) {
-  const drop = glide(clamp(t / 0.42)), a = L.heroBody, w = L.heroWeb
-  const web = { ...w, spin: clamp((t - 0.26) / 0.33) }
-  const { s, flip } = L.walk('hero', glide(clamp((t - 0.55) / 0.45)), 0.42, clamp((0.57 - t) * 12))
-  const on = ramp(t, 0.52, 0.58), path = heroWalk(L, w, s, flip)
-  const at = { x: lerp(a.x, w.x, drop), y: lerp(a.y, w.y, drop), size: lerp(a.size, w.size * 0.9503, drop) }
+// The hero. As soon as the title is written the camera swings round her and her web flies open
+// from under her; she takes hold of it, cuts the thread at her tail, and from then on she is on
+// her feet, strolling about her web. That much runs on a clock, in seconds from the last letter.
+const SEIZE = 0.95, SEVER = 1.62, STROLL = 1.9, OPEN = 3.2
+export const BURST = 0.1 // how long after the title
+function burst(L, t) {
+  if (L.at('burst') == null) L.start('burst', OPEN) // the opening was not played
+  const b = L.follow('burst', OPEN, 1 + 5 * t), kick = b < 0.17 ? ramp(b, 0, 0.17) : exp(-3.4 * (b - 0.17)) * cos(5.2 * (b - 0.17))
   return {
-    web, title: 0.78 * t + 0.22 * t * t,
-    pitch: 0.36 * sin(PI * smooth(clamp((t - 0.14) / 0.86))),
+    b, kick, turned: ramp(b, 0.1, 1.15), planted: ramp(b, SEIZE, SEIZE + 0.35), cut: max(0, b - SEVER),
+    spin: easeOut((b - 0.06) / 0.8), snip: ramp(b, SEVER - 0.32, SEVER - 0.12) * (1 - ramp(b, SEVER, SEVER + 0.22)),
+    flung: ramp(b, 0, 0.14) * (1 - ramp(b, 0.6, SEIZE)),
+  }
+}
+// Her round, a flat figure of eight across the hub, in web metres. She goes by fits and starts, as spiders do.
+function stroll(L, away) {
+  const time = L.run('stroll', L.at('burst') > STROLL ? 1 - ramp(away, 0.05, 0.3) : 0), pause = 3.1, u = 0.3 * (time - 0.86 * (pause / (2 * PI)) * sin((2 * PI * time) / pause)), wide = L.round
+  return { x: wide * sin(u), y: 0.036 * sin(2 * u), turn: atan2(wide * cos(u), -0.072 * cos(2 * u)) * ramp(time, 0, 0.7) }
+}
+
+// 1 → 2: the scroll takes her down with her web and off it to the lower left, all while the title climbs.
+function hero(L, t) {
+  const { b, kick, turned, planted, cut, spin, snip, flung } = burst(L, t), e = glide(t), a = L.heroBody, w = L.heroWeb
+  const near = 1 + 0.75 * max(0, kick) + 0.3 * min(0, kick), down = { x: lerp(a.x, w.x, e), y: lerp(lerp(a.y, w.y, e), 0.46 * L.H, 0.55 * max(0, kick)), size: lerp(a.size / 0.9503, w.size, e) * near }
+  const web = b > 0.06 ? { ...down, spin, alpha: lerp(0.62, 1, e) } : null
+  const { s, flip } = L.walk('hero', glide(clamp((t - 0.1) / 0.9)), 0.42), path = heroWalk(L, down, s, flip)
+  const round = stroll(L, s), still = 1 - ramp(s, 0, 0.5)
+  return {
+    web, title: 0.78 * t + 0.22 * t * t, cut,
+    yaw: 0.62 * turned * (1 - e) - 1.2 * kick, pitch: 0.6 * turned * (1 - e) + 0.3 * sin(PI * e) - 0.55 * kick,
     body: {
-      x: at.x + path.x - w.x, y: at.y + path.y - w.y, size: at.size, turn: path.turn * on,
-      on: 'thread', phase: ((w.y - a.y) * drop) / (CYCLE * a.size), weave: ramp(t, 0.3, 0.4), spin: web.spin, planted: on, thread: 1 - on,
+      ...path, x: path.x + round.x * still * down.size, y: path.y - round.y * still * down.size, turn: lerp(round.turn, path.turn, ramp(s, 0.02, 0.3)) * planted,
+      on: planted > 0.5 ? 'web' : 'thread', phase: 0, weave: ramp(b, 0, 0.12), planted, thread: cut > 0 ? 0 : 1, flung, snip,
     },
   }
 }

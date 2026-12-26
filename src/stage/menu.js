@@ -1,17 +1,18 @@
 import { menuStrokes } from './letters.js'
 import { createScript } from './script.js'
-import { clamp, cos, easeOut, lerp, max, min, ramp } from './math.js'
-import { CYCLE } from './story.js'
+import { clamp, cos, easeOut, lerp, max, min, PI, ramp } from './math.js'
+import { CUTTING, CYCLE } from './story.js'
 
 // The menu. The page goes dark around her while she stays exactly where she is; then she
 // shoots the links out of silk, one after another. If she is not in the picture, she swings
-// down for it first. The canvas moves into the dialog for as long as it is open.
-const DARK = 0.4, LEAVE = 0.18 // seconds
+// down for it first. If she has cut her thread, or walked off it, she shoots a new one up from her
+// tail and writes on that; when the menu closes she cuts it again. The canvas moves into the dialog for as long as it is open.
+const DARK = 0.4, LEAVE = 0.18, SHOOT = 0.26 // seconds
 
 /** `hang(nav)` lays out the cobwebs on the links, and gives their threads, in px from the corner of `nav`. */
 export function createMenu({ renderer, canvas, hang }) {
   const home = canvas.nextSibling, page = canvas.parentNode
-  let dialog = null, links = [], state = '', now = 0, rush = 1, dark = 0, seen = 1, stays = true, script = null, aim = 0, after = null, size = 1
+  let dialog = null, links = [], state = '', now = 0, rush = 1, dark = 0, seen = 1, stays = true, script = null, aim = 0, after = null, size = 1, free = null, full = 1
 
   const paint = () => {
     dialog.style.setProperty('--dark', dark.toFixed(3))
@@ -46,7 +47,7 @@ export function createMenu({ renderer, canvas, hang }) {
       dialog.append(canvas)
       const { tip } = shown ?? {}
       stays = !!tip && tip.x > 0 && tip.x < view.W && tip.y > 0 && tip.y < view.H * 0.9
-      state = 'open'; now = dark = aim = 0; seen = rush = 1
+      state = 'open'; now = dark = aim = 0; seen = rush = 1; free = null
       this.layout()
       paint()
     },
@@ -63,7 +64,7 @@ export function createMenu({ renderer, canvas, hang }) {
     /** Closes the menu. With `go` the words and she fade first, `go` moves the page, and the dark lifts from there. */
     close(go) {
       if (state !== 'open') return end()
-      after = go
+      after = go; full = dark || 1
       state = go || !stays ? 'away' : 'back'
     },
     step(dt) {
@@ -91,13 +92,23 @@ export function createMenu({ renderer, canvas, hang }) {
       const night = ramp(dark, 0.4, 0.6), fade = state === 'away' ? seen : 1
       const writing = script ? ramp(now, script.begin - 0.35, script.begin - 0.05) * (1 - ramp(now, script.end - 0.25, script.end + 0.5)) : 0
       const middle = script?.middle(now)
-      let { web, body, opacity } = picture
+      let { web, body, opacity, cut } = picture
       if (!stays && now > 0.3) {
         // She comes down beside the words.
         const e = easeOut((now - 0.3) / 1.05), at = L.menuBody, y = lerp(L.above, at.y, e)
         body = { ...at, y, on: 'thread', phase: (y - at.y) / (CYCLE * at.size), weave: 0, planted: 0, turn: 0, thread: 1, lean: 0.5 * (1 - e) * cos(now * 4.4), busy: 1 - ramp(e, 0.7, 1) }
-        web = null; opacity = 1
+        web = null; opacity = 1; cut = 0
       } else if (!stays) opacity *= 1 - ramp(now, 0, 0.28)
+      if (stays && body && (cut > 0 || body.thread < 1)) {
+        if (cut) cut += 3 * now // the rest of the old thread whips away
+        if (!cut || cut >= CUTTING) free ??= now
+        const since = free == null ? 0 : now - free, grown = easeOut(since / SHOOT), back = state === 'back' ? 1 - dark / full : 0
+        const held = ramp(since, SHOOT * 0.7, SHOOT * 0.7 + 0.45) * (1 - back), level = 2 * PI * Math.round(body.turn / (2 * PI))
+        if (grown > 0) cut = back * CUTTING
+        // Off the page she hangs, on a web she keeps her feet; either way her tail turns up.
+        const planted = body.on === 'page' ? body.planted * (1 - held) : body.planted
+        body = { ...body, thread: lerp(body.thread, 1, held), planted, on: planted > 0 ? body.on : 'thread', turn: lerp(body.turn, level, held), line: grown < 1 && back ? grown * (1 - back) : grown }
+      }
       if (web) web = { ...web, alpha: min(web.alpha, lerp(web.alpha, 0.2, dark)) }
       if (body) {
         aim += ((middle == null || body.on !== 'thread' ? 0 : ((middle - body.x) / L.W) * 0.3) - aim) * 0.07
@@ -107,7 +118,7 @@ export function createMenu({ renderer, canvas, hang }) {
           body.weave = max(body.weave, writing)
         }
       }
-      return { ...picture, web, body, opacity: lerp(opacity, 1, stays ? dark : 0) * fade, dark: night }
+      return { ...picture, web, body, cut, opacity: lerp(opacity, 1, stays ? dark : 0) * fade, dark: night }
     },
   }
 }

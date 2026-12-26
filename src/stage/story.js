@@ -116,6 +116,7 @@ const leaving = (L, web, goal) => {
 // her feet, strolling about her web. That much runs on a clock, in seconds from the last letter.
 const SEIZE = 1.35, SEVER = 2.1, STROLL = 2.4, OPEN = 3.7
 export const BURST = 0 // how long after the title
+export const CUTTING = 1.1 // how long a cut thread is still to be seen
 const slow = x => ((x = clamp(x)), x * x * x * (x * (6 * x - 15) + 10)) // no jerk at either end
 function burst(L, t) {
   if (L.at('burst') == null) L.start('burst', OPEN) // the opening was not played

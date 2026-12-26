@@ -12,7 +12,7 @@ import { priceStrokes } from './letters.js'
 import { createHang, STARTLE } from './hang.js'
 import { createWhims, gesture } from './whims.js'
 import { LEGS, bend } from './legs.js'
-import { BURST, CYCLE, frame, isNight, layout, tone } from './story.js'
+import { BURST, CUTTING, CYCLE, frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, easeOut, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
 
 const FIT = [0.65, 1.07] // the design gathers the outer web sideways into a near circle
@@ -67,7 +67,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
   let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
-  let tail = null, colour = null, night = 0, flare = 0, shown = null, sway = 0, going = 0, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
+  let gone = false, tail = null, colour = null, night = 0, flare = 0, shown = null, sway = 0, going = 0, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0, by: null }
   const heard = { spin: 0, size: 0, cut: 0, burst: false }
@@ -183,12 +183,12 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   }
 
   // The dragline: ink marks fixed to the thread, so she slides along it.
-  function threadFrom(tip, size, alpha, slack, elastic) {
+  function threadFrom(tip, size, alpha, slack, elastic, grown = 1) {
     const top = -24, length = tip.y - top, side = tip.x - tip.anchor
     return drawn(t => {
       const r = elastic ? dragline.at(t) : [0, 0]
       return [tip.anchor + side * t + slack * 4 * t * (1 - t) + r[0], top + length * t + r[1]]
-    }, length, size, alpha)
+    }, length, size, alpha, 1 - grown)
   }
 
   /** The thread `t` seconds after she has cut it: let go, it springs up out of the picture, its free end lashing. */
@@ -198,15 +198,17 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     return drawn(u => [tip.anchor + side * u * left + lash * u * u * sin(t * 13 - u * 8), top + length * left * u - 0.6 * lash * u ** 3 * (1 - cos(t * 13 - u * 8))], length, size, 1 - ramp(t, 0.55, 1.1))
   }
 
-  function drawn(at, length, size, alpha) {
-    if (alpha <= 0.01 || length <= 0) return null
+  /** A thread along `at`, from the share `from` of its `length` on. */
+  function drawn(at, length, size, alpha, from = 0) {
+    if (alpha <= 0.01 || length <= 0 || from >= 1) return null
     const q = size * 0.6, n = 32, path = new Float32Array((n + 1) * 4)
-    for (let i = 0; i <= n; i++) path.set([...at(i / n), 0, 0.3 * alpha], i * 4)
+    for (let i = 0; i <= n; i++) path.set([...at(lerp(from, 1, i / n)), 0, 0.3 * alpha], i * 4)
     const source = data.lineDots, tile = 0.72 * size, out = []
     for (let base = 0; base < length; base += tile) {
       for (let i = 0; i < source.length; i += 4) {
         const d = base + source[i + 1] * tile
         if (d > length) break
+        if (d < from * length) continue
         const [x, y] = at(d / length)
         out.push(x + source[i] * q, y, source[i + 2] * q, source[i + 3] * alpha)
       }
@@ -255,9 +257,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       scene.body = { x, y, size: body.size, focal, fine: body.fine, rotations, translations }
       const w = 1 - ((tip[2] + shift[2]) * body.size) / focal
       scene.tip = { x: x + ((tip[0] + shift[0]) * body.size) / w, y: y - ((tip[1] + shift[1]) * body.size) / w, anchor }
-      if (body.thread > 0.5) tail = scene.tip
-      scene.line = picture.cut > 0 ? recoil(tail ?? scene.tip, body.size, picture.cut) : threadFrom(scene.tip, body.size, body.thread, swing.lag * 26 * loose, main)
-      shown = { x, y, size: body.size, loose, tip: scene.tip, thread: body.thread }
+      if (body.thread > 0.5 || body.line) tail = scene.tip
+      scene.line = picture.cut > 0 ? recoil(tail ?? scene.tip, body.size, picture.cut) : threadFrom(scene.tip, body.size, body.line == null ? body.thread : 1, swing.lag * 26 * loose, main, body.line)
+      shown = { x, y, size: body.size, loose, tip: scene.tip, thread: body.thread, line: !scene.line ? 0 : picture.cut > 0 ? -1 : body.line ?? body.thread }
     } else shown = null
     return scene
   }
@@ -280,8 +282,9 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (laid > 0.75 && spin > heard.spin && spin < 0.6 && !heard.burst) { sound.burst(x); heard.burst = true }
     if (spin < 0.02 || spin > 0.98) heard.burst = false
     if (cut > 0 && cut < 0.25 && !heard.cut && !quiet) sound.snap(x)
+    if (body?.line > 0 && !heard.line && !quiet) sound.shot(x)
     sound.frame({ rush: clamp(0.75 * going + 0.3 * dive + 0.5 * Math.abs(swing.v)), spin: clamp(0.7 * laid + 0.25 * (body?.drawing || 0)), slide: body ? slide : 0, night: max(night, dark ?? 0) * (menu.on ? 0.5 : 1) })
-    Object.assign(heard, { spin, size, cut, web: Boolean(web) })
+    Object.assign(heard, { spin, size, cut, web: Boolean(web), line: body?.line })
   }
 
   /** Left to herself she finds things to do. */
@@ -332,7 +335,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
         picture = intro.act(picture, L)
       }
     }
+    // A thread that was flying off when the menu opened has long gone when it closes.
+    gone = picture.cut > 0 && (gone || menu.on)
     if (menu.on) picture = menu.act(picture, L)
+    else if (gone) picture.cut = max(picture.cut, CUTTING)
     silk.step(dt)
     dragline.step(dt)
 

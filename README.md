@@ -32,7 +32,7 @@ npm run build
 | `src/stage/sound.js`, `src/ui/sound.js` | What she sounds like, and the switch in the nav. Claws, silk, the thread giving way, air, crickets in the dark: each is set off by what is on the screen. On unless it has been turned off (remembered). Browsers keep a page silent until the first click, tap or key; where this one does, `src/ui/gate.js` asks for that click before the opening, so that it is heard too. None of it with reduced motion |
 | `public/sounds/` | The recordings, all CC0; `CREDITS.md` there says whose. Cut by `scripts/sounds.py` |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
-| `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
+| `src/stage/menu.js` | The menu: the page goes dark, she stays where she is, always on a thread (a new one if she had cut hers), and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
 | `src/stage/drapes.js` | The same cobwebs and loose silk, scattered over some letters of the headlines and of the menu, where they are spun along with the links; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Reads the packed model, places its joints, and opens the web as she spins it |

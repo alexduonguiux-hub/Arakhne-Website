@@ -37,7 +37,7 @@ a { color: inherit; text-decoration: none; }
 .right { text-align: right; }
 .chip { display: block; font-size: 12px; font-style: normal; color: var(--dim); }
 
-/* 1, 24: one old sheet, printed black, with the letters left bare. */
+/* 1, 23: one old sheet, printed black, with the letters left bare. */
 .cover { --bg: #121212; --ink: var(--cream); }
 .cover__note { position: absolute; left: 60px; bottom: 146px; z-index: 5; writing-mode: vertical-rl; rotate: 180deg; font-size: 21px; line-height: 1.05; text-transform: uppercase; }
 .cover__note--name { left: auto; right: 56px; top: 78px; bottom: auto; rotate: 0deg; }
@@ -85,13 +85,13 @@ a { color: inherit; text-decoration: none; }
 .art__caption { position: absolute; z-index: 4; left: 0; right: 0; bottom: 36px; line-height: 14px; text-align: center; }
 .art__caption span { background: var(--bg); padding: 4px 14px; }
 
-/* 10, 14, 18, 22 */
+/* 10, 14, 17, 21 */
 .giant { text-align: center; }
 .giant p { position: absolute; left: 0; right: 0; line-height: 1; white-space: nowrap; font-size: 256px; }
 /* The tail of Q goes 46 px under the line: the lines stand far enough apart for it. */
 .giant--caps p { font-size: 252px; }
 
-/* 11, 19 */
+/* 11, 18 */
 .layout__head { position: absolute; left: var(--side); top: 112px; white-space: nowrap; line-height: 1; }
 .layout__row { position: absolute; left: var(--side); right: var(--side); display: grid; grid-template-columns: repeat(3, 1fr); gap: 64px; }
 .layout__row .chip { margin-bottom: 16px; }
@@ -119,25 +119,18 @@ a { color: inherit; text-decoration: none; }
 .facts b { display: block; font-weight: 400; font-size: 168px; line-height: .8; text-box: trim-both cap alphabetic; margin-bottom: 24px; }
 
 /* 16 */
-.parts > div { position: absolute; left: var(--side); right: var(--side); border-top: 1px solid var(--rule); height: 178px; }
-.parts p { position: absolute; left: -4px; bottom: 22px; font-size: 194px; font-weight: 700; line-height: .8; text-box: trim-both cap alphabetic; white-space: nowrap; }
-.parts > div span { position: absolute; left: 1320px; right: 0; top: 14px; font-size: 38px; line-height: 1.04; }
-
-.plan { position: absolute; left: 960px; top: 0; width: 260px; height: 178px; }
-
-/* 17 */
 .woven p { position: absolute; left: 0; right: 0; top: 270px; text-align: center; font-size: 452px; line-height: 1; white-space: nowrap; color: transparent; }
 
-/* 20 */
+/* 19 */
 .verse p { position: absolute; left: 0; right: 0; top: 246px; text-align: center; font-size: 124px; line-height: 1.12; }
 .verse__from { position: absolute; left: 0; right: 0; bottom: 124px; text-align: center; font-size: 40px; line-height: 1; color: var(--dim); }
 
-/* 21 */
+/* 20 */
 .languages h2 { position: absolute; left: 0; right: 0; top: 110px; text-align: center; font-size: 300px; line-height: .8; }
 .languages h2 span { display: block; }
 .languages__list { position: absolute; left: var(--side); right: var(--side); bottom: 84px; font-size: 24px; line-height: 1.16; text-align: center; }
 
-/* 23: the back of the same sheet. */
+/* 22: the back of the same sheet. */
 .old { --bg: #ddd3bd; }
 .old p { position: absolute; left: 64px; right: 64px; top: 116px; font-size: 118px; line-height: .885; text-align: center; }
 .old .paper { position: absolute; inset: 0; width: 100%; height: 100%; }

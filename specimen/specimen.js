@@ -59,7 +59,6 @@ for (const e of $$('[data-fit]')) { e.style.fontSize = '100px'; e.style.display 
 /** Lines one under the other: the capitals, or the ascenders, of the first at `top`, and `pitch` from one to the next. */
 const stack = (page, top, pitch) => $$('p', page).forEach((p, i) => { const size = parseFloat(getComputedStyle(p).fontSize); p.style.top = `${top + i * pitch - (0.5 + (2120 - 600) / 4000 - 0.7) * size}px` })
 stack($('#giant'), 132, 229); stack($('#giant-italic'), 132, 229); stack($('#caps'), 112.6, 250); stack($('#caps-italic'), 112.6, 250); stack($('#shout'), 190, 414)
-$$('#parts > div').forEach((row, i) => { row.style.top = `${112 + i * 180}px` })
 
 // ── The four corners, and her way along the thread between two of them.
 pages.forEach((page, i) => {
@@ -81,7 +80,7 @@ if (location.search === '?grid') for (const p of $$('[data-line]')) { const page
 const { cobwebs } = await import('./cobwebs.js')
 for (const [id, spots] of Object.entries(cobwebs)) lay(id, spots)
 
-// 1 and 24: the old book. Bare letters on black, a spider under them, cobwebs over everything.
+// 1 and 23: the old book. Bare letters on black, a spider under them, cobwebs over everything.
 function old(page, letters, sheets, her, mirror) {
   const under = sheet(page, 'silk paper'), W = 1920, H = 1080, id = `bare${pages.indexOf(page)}`, flip = mirror ? { transform: `translate(${W} 0) scale(-1 1)` } : {}
   const picture = (name, more = {}) => node('image', { href: `./.build/${name}.jpg`, width: W, height: H, preserveAspectRatio: 'none', ...flip, ...more })
@@ -151,26 +150,14 @@ function old(page, letters, sheets, her, mirror) {
     svg.append(node('path', { d: `${d.shape}Z`, fill: CREAM, stroke: INK, 'stroke-width': 1.6 }), node('path', { d: d.bars, stroke: INK, 'stroke-width': 0.8, 'stroke-opacity': 0.6 }), node('path', { d: d.squares, fill: INK }), node('path', { d: d.dots, fill: CREAM, stroke: INK, 'stroke-width': 1 }))
   }
 }
-// 16: the parts of a web, each picked out in a small plan of the whole.
-$$('#parts > div').forEach((row, n) => {
-  const R = 76, spokes = 17, turn = i => (i / spokes) * 6.2832 + 0.11 * Math.sin(i * 2.4), corners = [[-86, -66], [84, -74], [92, 22], [30, 82], [-58, 76], [-94, 6]]
-  // How far the frame is, in a direction.
-  const rim = a => { let best = 1e9; corners.forEach(([ax, ay], i) => { const [bx, by] = corners[(i + 1) % 6], ex = bx - ax, ey = by - ay, det = Math.cos(a) * ey - Math.sin(a) * ex, t = (ax * ey - ay * ex) / det, u = (ax * Math.sin(a) - ay * Math.cos(a)) / det; if (t > 0 && u >= 0 && u <= 1) best = Math.min(best, t) }); return best }
-  const at = (a, r) => `${(Math.cos(a) * r).toFixed(1)} ${(Math.sin(a) * r).toFixed(1)}`, all = Array.from({ length: spokes }, (_, i) => turn(i))
-  const ring = (from, to, turns) => { let d = ''; const steps = spokes * turns; for (let i = 0; i <= steps; i++) { const a = turn(i % spokes) , r = from + ((to - from) * i) / steps; d += `${i ? 'L' : 'M'}${at(a, r * (0.62 + 0.38 * rim(a) / 80))}` } return d }
-  const parts = [`M-130 -58Q0 -70 130 -84`, `M${corners.map(c => c.join(' ')).join('L')}Z${corners.map(([x, y], i) => (i < 2 ? '' : `M${x} ${y}L${x * 1.28} ${y * 1.22}`)).join('')}`, all.map(a => `M${at(a, 5)}L${at(a, rim(a))}`).join(''), ring(3, 13, 3), ring(66, 22, 9)]
-  const svg = node('svg', { class: 'plan', viewBox: '-130 -89 260 178' })
-  parts.forEach((d, i) => svg.append(node('path', { d, fill: 'none', stroke: INK, 'stroke-width': i === n ? 1.7 : 0.6, 'stroke-opacity': i === n ? 1 : 0.38, 'stroke-linejoin': 'round' })))
-  row.append(svg)
-})
-// 17: her own name, in her own web.
+// 16: her own name, in her own web.
 {
   const page = $('#woven'), line = $('p', page), svg = sheet(page)
   weaveIn(svg, line, page, { x: 960, y: 520, size: 2250 }, { alpha: 0.5, ink: CREAM, edge: [0.04, 0.08, 0.08, 0.1], strong: 1.25 })
   const tip = spider(page, 1500, 862, 1000, { turn: 0.9, walk: { on: 'web', pace: 0, at: 1, x: (1500 - 960) / 2250, y: (520 - 862) / 2250, scale: 1000 / 2250 } }, { sharp: 3 })
   drawThread(svg, tip, [1693, 670], { ink: CREAM, alpha: 0.9 })
 }
-// 20 and 21.
+// 19 and 20.
 {
   const page = $('#verse'), tip = spider(page, 1700, 250, 620, { hang: { at: 9.3, busy: 0.4 } }, { sharp: 4 })
   drawThread(sheet(page), [1700, 47], tip, { ink: CREAM, alpha: 0.9 })
@@ -179,7 +166,7 @@ $$('#parts > div').forEach((row, n) => {
   const page = $('#languages')
   drawWeb(page.insertBefore(sheet(page), page.firstChild), { x: 960, y: 500, size: 2900, alpha: 0.3, ink: CREAM, edge: [0.05, 0.1, 0.1, 0.3] })
 }
-// 23: on the bare side of the old sheet.
+// 22: on the bare side of the old sheet.
 { const page = $('#old'), paper = new Image(); paper.src = './.build/bare.jpg'; paper.className = 'paper'; paper.alt = ''; page.prepend(paper); const p = $('p', page); let size = 60; p.style.fontSize = '60px'; while (size < 200 && p.offsetHeight < 872) p.style.fontSize = `${(size += 0.5)}px`; p.style.fontSize = `${size - 0.5}px`; p.style.top = `${116 + (872 - p.offsetHeight) / 2}px` }
 
 await Promise.all($$('img').map(i => i.decode?.().catch(() => {})))

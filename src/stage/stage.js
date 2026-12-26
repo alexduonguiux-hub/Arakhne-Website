@@ -18,6 +18,7 @@ import { BURST, CUTTING, CYCLE, frame, isNight, layout, tone } from './story.js'
 import { clamp, cos, easeOut, exp, hypot, lerp, max, min, qaxis, qinv, qmix, qmul, qrot, ramp, sin, sub } from './math.js'
 
 const FIT = [0.65, 1.07] // the design gathers the outer web sideways into a near circle
+const CLOSE = 0.58 // a spider smaller than this, next to her web, sits so much closer to it: from higher up her short legs would not reach
 const NONE = 'a, button, input, select, textarea, label, dialog, summary, [contenteditable]'
 
 async function download(url, bytes, onLoad) {
@@ -53,7 +54,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   const title = createTitle({ renderer, web, words, full: !/[?&]title=outline\b/.test(location.search) })
   const intro = opening ? createIntro({ title, onEnd: onOpen }) : null
   let waiting = Boolean(intro) // for leave to begin
-  const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.dpr, nav); return drapes.trims(nav) } })
+  const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.soft, nav); return drapes.trims(nav) } })
   const poster = createPoster(sheet, {
     canvas,
     onStep: x => { if (!menu.on) sound?.step(x, 0.45, true) },
@@ -61,14 +62,14 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
       const before = shown
       const scene = compose(picture, dt, [0, 0])
       shown = before
-      renderer.render(width, height, view.dpr, scene)
+      renderer.render(width, height, view.soft, scene)
     },
   })
 
   const drapes = createDrapes(words)
 
   const still = matchMedia('(prefers-reduced-motion: reduce)')
-  let view = { W: 0, H: 0, dpr: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
+  let view = { W: 0, H: 0, dpr: 1, soft: 1 }, L = null, scrollAt = null, clock = 0, last = 0, raf = 0, lastPhase = null, lastSpin = null, eager = 0
   let gone = false, tail = null, colour = null, night = 0, flare = 0, shown = null, sway = 0, going = 0, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0, by: null }
@@ -103,15 +104,24 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   const at = key => paces[key]?.s
   const start = (key, s) => { paces[key] = { s, v: 0, back: 0, idle: 0 } }
 
+  let slow = false, late = 0
+  function sharpen(dpr) {
+    view.dpr = dpr
+    canvas.width = Math.round(view.W * dpr)
+    canvas.height = Math.round(view.canvasH * dpr)
+  }
+
   function resize() {
     const m = measure()
     sound?.resize(m.W)
-    const dpr = min(devicePixelRatio || 1, 2, Math.sqrt(5.2e6 / (m.W * m.canvasH)))
-    view = { ...m, dpr }
-    canvas.width = Math.round(m.W * dpr)
-    canvas.height = Math.round(m.canvasH * dpr)
-    poster.resize(dpr)
-    drapes.layout(dpr)
+    // The title is type, and has to be as sharp as the rest of the page: a pixel for every one of the
+    // screen, and on a coarse one two each way for every one, or its hairlines come out thick and stepped.
+    // Cobwebs and the poster, and a card that falls behind, make do with fewer.
+    const real = devicePixelRatio || 1, among = m.W * m.canvasH, soft = min(real, 2, Math.sqrt(5.2e6 / among))
+    view = { ...m, soft }
+    sharpen(slow ? soft : max(soft, min(real < 1.25 ? 2 * real : real, 3, Math.sqrt(9.2e6 / among))))
+    poster.resize(soft)
+    drapes.layout(soft)
     menu.layout()
     // The prices, three lines of them, for her to write.
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
@@ -166,9 +176,10 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     } else limbs.reset()
     if (planted > 0 && ground) {
       if (tempo.instant) { feet.reset(); dt = 0 } // she just stands there, wherever she is
+      const scale = body.size / ground.size
       const walk = feet.update({
-        x: (body.x - ground.x) / ground.size, y: (ground.y - body.y) / ground.size, turn: body.turn, size: body.size / ground.size,
-      }, dt, clock, header.center[2], fright)
+        x: (body.x - ground.x) / ground.size, y: (ground.y - body.y) / ground.size, turn: body.turn, size: scale,
+      }, dt, clock, header.center[2] * min(1, scale / CLOSE), fright)
       // Her front legs, and now and then another, have time for other things.
       if (body.act && body.act.kind !== 'gather') LEGS.forEach((leg, i) => { if (leg.j) { const [up, fold] = gesture(leg, walk.feet[i], body.act); walk.knee[i] += up; walk.curl[i] += fold } })
       const mix = (a, b) => a.map((v, i) => lerp(v, b[i], planted)), legs = (a, b) => a.map((v, i) => lerp(v, b[i], down[i]))
@@ -263,8 +274,11 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
 
   function tick(now) {
     raf = requestAnimationFrame(tick)
-    const dt = min(0.05, last ? (now - last) / 1000 : 0.016)
+    const took = last ? now - last : 16, dt = min(0.05, took / 1000)
     last = now
+    // Slow for a second or so, not just once: fewer pixels from here on.
+    late = took > 36 ? late + min(took, 300) : max(0, late - 0.5 * took)
+    if (late > 1000 && !slow) { slow = true; sharpen(view.soft) }
     step(dt)
   }
 
@@ -538,7 +552,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     closeMenu(go) { menu.close(go && (() => { go(); scrollAt = colour = null })) },
     menuClosed: menu.end,
     /** The menu was opened without her part in it; it still has its cobwebs. */
-    menuShown() { drapes.layout(view.dpr, drapes.nav) },
+    menuShown() { drapes.layout(view.soft, drapes.nav) },
     get marks() { return view.marks },
     get state() { return { held: held?.on, shown, web: webNow, silk: silk.awake, intro: intro?.on ? intro.now : null, menu: menu.on ? menu.now : null, paces } },
     /** Stops the loop and draws one settled frame, for screenshots. */

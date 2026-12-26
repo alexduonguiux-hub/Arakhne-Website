@@ -55,11 +55,13 @@ body {
   font-feature-settings: 'rclt' 0;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: geometricPrecision; /* letters and gaps as they are drawn, not fitted to pixels */
   overflow-x: clip;
 }
 h1, h2, h3, p, ul, figure { margin: 0; padding: 0; font-weight: inherit; font-size: inherit; }
 ul { list-style: none; }
 a { color: inherit; text-decoration: none; }
+button, input, select, textarea { text-rendering: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 1px dashed currentColor; outline-offset: 5px; }
 ::selection { background: var(--ink); color: var(--bg); }
@@ -209,7 +211,7 @@ main .cobweb { opacity: .48; }
 .count { height: 130svh; }
 /* Its lines are pushed in from both sides (main.js), so the screen holds still for them from before the section is reached. */
 .count.sides { --early: 42svh; height: calc(145svh + var(--early)); margin-top: calc(-1 * var(--early)); scroll-margin-top: calc(-13svh - var(--early)); }
-.count .line { display: block; will-change: transform; }
+.count .line { display: block; }
 .count p { position: absolute; left: var(--pad); top: calc(97 * var(--u)); }
 .count .count__end { left: auto; right: var(--pad); top: auto; bottom: calc(40 * var(--u)); text-align: right; }
 

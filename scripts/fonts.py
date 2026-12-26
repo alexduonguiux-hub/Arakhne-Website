@@ -3,9 +3,9 @@
 needs: pip install fonttools brotli uharfbuzz skia-pathops
 usage: python3 scripts/fonts.py ZenArakhne.woff2 ZenArakhne-Italic.woff2 ZenDS-VF.woff2 folder-of-static-otfs
 """
-import json, shutil, sys, unicodedata
+import json, sys, unicodedata
 from pathlib import Path
-from fontTools.ttLib import TTFont
+from fontTools.ttLib import TTFont, newTable
 from fontTools.subset import Subsetter, Options
 from fontTools.varLib.instancer import instantiateVariableFont
 
@@ -13,8 +13,15 @@ root = Path(__file__).resolve().parent.parent
 upright, italic, label, statics = sys.argv[1:5]
 out = root / 'public/fonts'
 out.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(upright, out / 'ZenArakhne-wght.woff2')
-shutil.copyfile(italic, out / 'ZenArakhne-Italic-wght.woff2')
+
+# The fonts carry no hints. A gasp table tells Windows to smooth them at every size, up and down as well as across.
+def smooth(font):
+    font['gasp'] = gasp = newTable('gasp')
+    gasp.version, gasp.gaspRange = 1, {0xFFFF: 0x000F}
+    return font
+
+for source, name in ((upright, 'ZenArakhne-wght'), (italic, 'ZenArakhne-Italic-wght')):
+    f = smooth(TTFont(source, recalcTimestamp=False)); f.flavor = 'woff2'; f.save(out / f'{name}.woff2')
 
 # ZenDS only sets small labels, so one weight and Latin-1 with Đ are enough.
 f = TTFont(label)
@@ -23,7 +30,7 @@ opt = Options(); opt.flavor = 'woff2'; opt.layout_features = ['kern', 'case', 'c
 s = Subsetter(opt)
 s.populate(unicodes=[*range(0x20, 0x7F), 0xA0, 0xA9, 0xB7, *range(0xC0, 0x100), 0x110, 0x111, 0x2013, 0x2014, 0x2019, 0x2192])
 s.subset(f)
-f.flavor = 'woff2'
+smooth(f).flavor = 'woff2'
 f.save(out / 'ZenDS-label.woff2')
 
 # Character groups for the glyph overview, read from the font itself.

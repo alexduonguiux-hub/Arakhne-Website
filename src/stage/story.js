@@ -82,9 +82,24 @@ function nightWalk(L, web, s, flip) {
     turn: atan2(bx - ax, ay - by) * ramp(s, 0, 0.12) + PI * flip,
   }
 }
-const night = (L, web, goal) => {
-  const { s, flip } = L.walk('night', goal, 0.62)
-  if (s > 0.985) return null
+// Once she is out of the picture she does not come back that way: whenever the page returns, by
+// whatever way, she is let down from above on a fresh thread, as she was the first time.
+const GONE = 0.985
+const depart = L => { L.start('night', 1); L.start('drop', 0) }
+const night = (L, web, goal, rate = 0.62) => {
+  settled(L)
+  if ((L.at('night') ?? goal) > GONE) {
+    if (goal > 0.12) return depart(L), null
+    L.start('night', 0)
+  }
+  if (L.at('drop') < 1) {
+    const body = lowered(L, { x: web.x, y: web.y, size: web.size * BIG }, goal > 0.5 ? 0 : 1), d = L.at('drop') // still on her way; or up again, if she is not wanted after all
+    if (d < 0.01 && goal > 0.5) depart(L)
+    return body && { ...body, phase: (body.y - web.y) / (CYCLE * body.size), weave: ramp(d, 0.7, 1), spin: 1 }
+  }
+  if (goal === 0 && L.at('night') < 0.004) L.start('night', 0)
+  const { s, flip } = L.walk('night', goal, rate)
+  if (s > GONE) return depart(L), null
   return {
     ...nightWalk(L, web, s, flip), on: s > 0 ? 'web' : 'thread', weave: 1, spin: 1, phase: 0, thread: 1 - ramp(s, 0, 0.07), planted: ramp(s, 0, 0.05),
   }
@@ -147,7 +162,7 @@ const count = (L, q) => ({ ...L.countBody, size: L.countBody.size * (1 + 0.05 * 
 const myth = (L, q) => hang({ ...L.mythBody, y: L.mythBody.y + 0.07 * L.H * q, size: L.mythBody.size * (1 + 0.06 * q) }, { phase: 0.18 * q })
 /** Let down on her thread to where `body` is, as far as `goal` says and no faster than she can. */
 function lowered(L, body, goal = 1) {
-  const d = L.follow('drop', goal, 1.25), e = 1 - (1 - d) ** 1.9, y = lerp(L.above, body.y, e)
+  const d = L.follow('drop', goal, 1.25), e = 1 - (1 - d) ** 1.9, y = lerp(min(L.above, -0.2 * body.size), body.y, e)
   return d < 0.01 ? null : hang({ ...body, y }, { phase: (y - L.mythBody.y) / (CYCLE * L.mythBody.size), swung: (body.swung ?? 0) + 0.3 * (1 - d) ** 1.2 * cos(d * 8.5), busy: 0.8 * (1 - ramp(d, 0.55, 1)) * max(L.going, 0.6) })
 }
 // From the numbers to the story she swings across in one long arc, past the middle and back, and comes closer.
@@ -260,7 +275,7 @@ function priced(L, t, out = 0, rate = 1, q = 0, last = false) {
     // Close to, everything grows about her, and she comes to the middle.
     const { x, y } = body, by = view.size
     Object.assign(body, {
-      x: lerp(x, 0.5 * L.W, view.close), y: lerp(y, 0.48 * L.H, view.close), size: body.size * by, fine: view.close, rapt: !done && t > 0,
+      x: lerp(x, 0.5 * L.W, view.close), y: lerp(y, 0.48 * L.H, view.close), size: body.size * by, fine: view.close, rapt: body.rapt || (!done && t > 0),
       snip: 0.75 * ramp(now, begin - 0.3, begin) * (1 - ramp(now, end - 0.35, end)),
     })
     Object.assign(web, { x: body.x - (x - web.x) * by, y: body.y - (y - web.y) * by, size: web.size * by })
@@ -281,10 +296,10 @@ const transitions = [
   (L, t) => {
     const e = glide(clamp(t / 0.95)), a = myth(L, 1), b = L.nightWeb
     const at = { x: lerp(a.x, b.x, e), y: lerp(a.y, b.y, e), size: lerp(a.size, b.size, e) }
-    const spin = clamp((t - 0.08) / 0.82)
+    const spin = clamp((t - 0.08) / 0.82), body = night(L, at, 0, 2.4) // hurrying back, if she was off already
     return {
       web: { ...at, alpha: b.alpha, spin },
-      body: hang({ ...at, size: at.size * lerp(1, BIG, e) }, { phase: 0.18 * (1 - t), weave: ramp(t, 0.02, 0.14), spin }),
+      body: body && { ...body, size: at.size * lerp(1, BIG, e), phase: body.phase + 0.18 * (1 - t), weave: min(body.weave, ramp(t, 0.02, 0.14)), spin },
       yaw: -0.5 * sin(PI * e), pitch: 0.24 * sin(PI * e), opacity: lerp(1, 0.5, ramp(t, 0.5, 0.95)),
     }
   },
@@ -294,7 +309,10 @@ const transitions = [
     const body = night(L, web, clamp(t / 0.84))
     return { web: alone(L, web), opacity: lerp(0.5, 1, ramp(t, 0.36, 0.7)), pitch: 0.1 * (1 - e) - 0.2 * sin(PI * e), body }
   },
-  (L, t) => ({ web: { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9), alpha: ALONE * FAINT.specimens * (1 - ramp(t, 0.55, 0.95)) }, yaw: 0.14 * (1 - t) }),
+  (L, t) => {
+    const web = { ...pale(L, 1), spin: 1 - ramp(t, 0, 0.9) }, body = night(L, web, 1, 1.8), left = alone(L, web)
+    return { web: { ...left, alpha: left.alpha * (1 - ramp(t, 0.55, 0.95)) }, body, yaw: 0.14 * (1 - t) }
+  },
   (L, t) => { L.start('bill', 0); L.start('laid', 1); return emerge(L, t) },
   (L, t) => priced(L, t),
   // 9 → 10: she crawls on, off the bottom of the screen; the web stays under the questions.
@@ -303,6 +321,9 @@ const transitions = [
 
 /** The picture for beat `i`, `t` of the way to the next one (or resting at `q`). */
 export function frame(L, i, t, q) {
+  // Wherever the page has got to, and however fast: before the languages she has not walked out yet, after the specimens she has.
+  if (i > 5) depart(L)
+  else if (i < 3 || (i === 3 && !t)) L.start('night', 0)
   const s = t > 0 ? transitions[i](L, t) : rest(L, i, q)
   return { web: null, body: null, opacity: 1, yaw: 0, pitch: 0, title: i > 0 ? 1 : 0, prices: i < 8 ? 0 : 99, cut: 0, ...s }
 }

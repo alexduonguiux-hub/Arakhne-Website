@@ -16,6 +16,8 @@ npm run build
 
 `dist/` is a static site with relative paths, so any host or sub-folder works.
 
+Every push to the default branch is built and put on GitHub Pages by `.github/workflows/pages.yml`. For that, Settings > Pages > Source has to be "GitHub Actions".
+
 ## Where things are
 
 | | |

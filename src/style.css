@@ -369,22 +369,25 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 .faq footer { margin-top: auto; padding-top: 72px; text-align: center; }
 
 /* Menu */
-.menu { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
+.menu { position: fixed; inset: 0; overflow: hidden; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
 .menu[open] { display: flex; flex-direction: column; justify-content: space-between; opacity: 1; }
 @starting-style { .menu[open] { opacity: 0; } }
-.menu nav { display: flex; flex-direction: column; align-items: flex-start; font-size: min(var(--display), 11.8svh); }
-.menu nav a { padding: .06em 0 .04em; transition: opacity .2s; }
+.menu nav { position: relative; display: flex; flex-direction: column; align-items: flex-start; font-size: min(var(--display), 11.8svh); }
+.menu nav a { padding: .06em 0 .04em; }
+.menu nav :is(a, .cobweb) { transition: opacity .2s; }
 /* With the stage running, the canvas moves in here and the links are written in silk (src/stage/menu.js). */
-.menu.spinning { background: none; opacity: 1; transition: none; overflow: hidden; }
+.menu.spinning { background: none; opacity: 1; transition: none; }
 .menu.spinning::backdrop { background: none; }
 .menu.spinning::before { content: ''; position: fixed; inset: 0; background: var(--night); opacity: var(--dark); }
 .menu.spinning > button { z-index: 3; opacity: calc(var(--dark) * var(--seen)); }
-.menu.spinning nav { position: relative; opacity: var(--seen); }
+.menu.spinning nav { opacity: var(--seen); }
 .menu.spinning nav a { transition: opacity .4s; }
 .menu.spinning nav a:not(.spun) { opacity: 0; }
 @media (hover: hover) {
-  .menu nav:hover a { opacity: .35; }
-  .menu nav a:hover { opacity: 1; font-style: italic; }
+  /* Not while silk is being pulled across the links. */
+  :where(:root:not([data-hand='closed'])) .menu nav:where(:has(a:hover)) a:not(:hover),
+  :where(:root:not([data-hand='closed'])) .menu nav:where(:has(a:hover)) a:not(:hover) + .cobweb { opacity: .35; }
+  :where(:root:not([data-hand='closed'])) .menu nav a:hover { font-style: italic; }
 }
 
 @media (max-aspect-ratio: 17/20) {

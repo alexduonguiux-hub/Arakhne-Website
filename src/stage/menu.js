@@ -8,7 +8,8 @@ import { CYCLE } from './story.js'
 // down for it first. The canvas moves into the dialog for as long as it is open.
 const DARK = 0.4, LEAVE = 0.18 // seconds
 
-export function createMenu({ renderer, canvas }) {
+/** `hang(nav)` lays out the cobwebs on the links, and gives their threads, in px from the corner of `nav`. */
+export function createMenu({ renderer, canvas, hang }) {
   const home = canvas.nextSibling, page = canvas.parentNode
   let dialog = null, links = [], state = '', now = 0, rush = 1, dark = 0, seen = 1, stays = true, script = null, aim = 0, after = null, size = 1
 
@@ -32,6 +33,8 @@ export function createMenu({ renderer, canvas }) {
     get on() { return state === 'open' || state === 'back' || state === 'away' },
     get now() { return now },
     get script() { return state === 'back' ? null : script },
+    /** How much of a link's cobweb is there, and how far the link itself has filled in. */
+    made(w) { return state && script && now < script.end + 0.9 ? { spun: clamp((now - script.making[w][0]) / (script.making[w][1] - script.making[w][0])), filled: ramp(now, script.done[w], script.done[w] + 0.4) } : null },
     get radius() { return max(0.4, 0.0045 * size) },
     hurry() { rush = 4 },
     end,
@@ -51,8 +54,9 @@ export function createMenu({ renderer, canvas }) {
     layout() {
       if (state !== 'open') return
       size = parseFloat(getComputedStyle(links[0]).fontSize)
-      const strokes = menuStrokes(links, { left: 0, top: 0 }, max(1.7, size / 80))
-      script = strokes.length ? createScript(strokes, { begin: stays ? 0.52 : 1.15, span: 0.9, mess: 0.14 }) : null
+      const strokes = menuStrokes(links, { left: 0, top: 0 }, max(1.7, size / 80)), nav = links[0].parentNode, { left, top } = nav.getBoundingClientRect()
+      const trims = hang(nav).map(t => ({ ...t, points: t.points.map(([x, y]) => [x + left, y + top]) }))
+      script = strokes.length ? createScript(strokes, { begin: stays ? 0.52 : 1.15, span: 0.9, mess: 0.14, trims }) : null
       if (script) renderer.setScript('menu', script)
       else links.forEach(a => a.classList.add('spun'))
     },

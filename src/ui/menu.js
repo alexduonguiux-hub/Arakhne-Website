@@ -6,7 +6,11 @@ export function setupMenu(dialog, opener, stage) {
     dialog.close()
     go?.()
   }
-  opener.addEventListener('click', () => (stage() && !still.matches ? stage().openMenu(dialog) : dialog.showModal()))
+  opener.addEventListener('click', () => {
+    if (stage() && !still.matches) return stage().openMenu(dialog)
+    dialog.showModal()
+    stage()?.menuShown()
+  })
   dialog.querySelector('button').addEventListener('click', () => leave())
   dialog.addEventListener('cancel', e => { e.preventDefault(); leave() })
   dialog.addEventListener('close', () => stage()?.menuClosed())

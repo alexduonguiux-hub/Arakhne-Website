@@ -31,7 +31,7 @@ npm run build
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
-| `src/stage/drapes.js` | The same cobwebs and loose silk, scattered over some letters of the headlines; `src/data/cobwebs.json` says where |
+| `src/stage/drapes.js` | The same cobwebs and loose silk, scattered over some letters of the headlines and of the menu, where they are spun along with the links; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Reads the packed model, places its joints, and opens the web as she spins it |
 | `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
 | `src/ui/` | Menu, type tester, glyph viewer and its outline drawing |

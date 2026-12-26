@@ -2,16 +2,19 @@ import spots from '../data/cobwebs.json'
 import outlines from '../data/outlines.json'
 import { createCobweb } from './cobweb.js'
 import { contents, place } from './letters.js'
-import { clamp, floor, lerp, max, min } from './math.js'
+import { clamp, floor, lerp, max, min, PI } from './math.js'
 import { createWisps } from './wisps.js'
 
 // The poster's kind of cobweb, scattered over a few letters of the headlines. Each hangs from
 // the letters themselves: src/data/cobwebs.json says where, in ems from the first letter's
 // origin, y upwards. Torn veils and loose threads hang from it and blow about as the page
-// scrolls, like the ones on the poster. Silk is dark on the page and pale where it crosses a letter.
+// scrolls, like the ones on the poster. Silk is dark on the page and pale where it crosses a letter;
+// on the menu it is the other way round.
 const METRES = 0.16 // of net to one em
 const WIDTH = 2.2 // ems to what a poster width is for the veils
 const AROUND = [0.62, 0.95, 1.2] // room for silk that blows about: at the sides, above, below
+const NIGHT = { ink: 'rgb(237 235 230)', paper: 'rgb(18 18 18)', bite: 0.8 } // --cream and --night, on the menu; its links stay easy to read
+const SLANT = Math.tan(PI / 15) // of the italic
 
 /** What has come loose from sheet `n`: a veil from the free edge of a dense one, and single threads. */
 function tatters(cobweb, sheets) {
@@ -48,6 +51,8 @@ const blend = (a, b, t) => { const p = a.match(/\d+/g), q = b.match(/\d+/g); ret
 
 /** `words` are the words of the hero title, whose cobwebs are spun along with them. */
 export function createDrapes(words) {
+  const nav = document.querySelector('.menu nav'), links = [...nav.querySelectorAll('a')]
+  const same = links.every((a, i) => a.textContent.toUpperCase() === outlines.menu[i]?.text)
   const drapes = spots.flatMap((spot, n) => {
     const home = document.querySelector(spot.in)
     if (!home) return []
@@ -62,14 +67,16 @@ export function createDrapes(words) {
     const canvas = document.createElement('canvas')
     canvas.className = 'cobweb'
     canvas.setAttribute('aria-hidden', 'true')
-    home.append(canvas)
+    // On the menu each comes after its link, and fades with it.
+    if (home === nav) links.find(a => a.textContent.toUpperCase() === spot.text)?.after(canvas)
+    else home.append(canvas)
     // `sheet` keeps the cobweb as it is at rest, to go under the moving veils.
     const drape = { spot, home, canvas, sheet: document.createElement('canvas'), cobweb, wisps, box, middle, em: 0, word: -1, spun: 1, on: false, visible: false, stale: true, colours: '', topAt: null, kept: false }
     // Several reports may come at once; the last one holds.
     new IntersectionObserver(seen => { drape.visible = seen.at(-1).isIntersecting; drape.topAt = null }, { rootMargin: '10% 0px' }).observe(canvas)
     return [drape]
   })
-  let dpr = 1, wind = 0, tick = 0, inHand = null
+  let dpr = 1, wind = 0, tick = 0, inHand = null, slanted = -1
 
   const seen = d => d.on && d.visible
   /** A point of the screen in the metres of a cobweb. */
@@ -81,6 +88,7 @@ export function createDrapes(words) {
   /** All that is set in a headline, line by line: [{ x, y, scale, glyphs, start }], in px from its corner. */
   function lines(home) {
     const box = home.getBoundingClientRect(), out = []
+    if (home === nav) return same ? links.map((a, i) => ({ ...place(contents(a), box, home), start: 0, glyphs: outlines.menu[i][i === slanted ? 'slanted' : 'outlines'].map(contours => [0, 0, contours]) })) : out
     if (home.contains(words[0])) {
       words.forEach((word, i) => out.push({ ...place(contents(word), box, home), start: 0, glyphs: outlines.title.outlines[i].map(contours => [0, 0, contours]) }))
       return out
@@ -116,12 +124,47 @@ export function createDrapes(words) {
     return path
   }
 
+  /** How far a point of a link, in ems, moves when the link turns italic. */
+  function slant(link) {
+    const middles = ['outlines', 'slanted'].map(k => outlines.menu[link][k].map(glyph => { const xs = glyph.flat().map(s => s.at(-2)); return (min(...xs) + max(...xs)) / 2 / outlines.unitsPerEm }))
+    return (x, y) => {
+      const [from, to] = middles, last = from.length - 1
+      let i = 0
+      while (i < last - 1 && from[i + 1] < x) i++
+      const t = last ? clamp((x - from[i]) / (from[i + 1] - from[i])) : 0
+      return lerp(to[i] - from[i], last ? to[i + 1] - from[i + 1] : 0, t) + SLANT * (y - 0.35)
+    }
+  }
+
+  /** The link under the pointer is set in italic, and what hangs on it is dragged along. */
+  function follow(still) {
+    const now = links.findIndex(a => getComputedStyle(a).fontStyle === 'italic')
+    if (now === slanted) return
+    slanted = now
+    const set = lines(nav)
+    for (const d of drapes) {
+      if (d.home !== nav || !d.on) continue
+      d.shape = letters(d, set); d.stale = true
+      const leans = d.word === now
+      if (leans === d.leans) continue
+      d.leans = leans
+      const by = leans ? slant(now) : () => 0
+      d.cobweb.motion.shift(d.cobweb.nodes.map(([x, y]) => [by(x / METRES + d.middle[0], y / METRES + d.middle[1]) * METRES, 0]))
+      if (still) d.cobweb.motion.rest()
+    }
+  }
+
   return {
-    layout(ratio) {
+    /** The menu, for its cobwebs: they are laid out and spun when it is opened. */
+    nav,
+    /** Hangs them where the text is now; with `only`, those of one element. */
+    layout(ratio, only) {
       dpr = ratio
       const set = new Map()
+      if (nav.offsetWidth) slanted = links.findIndex(a => getComputedStyle(a).fontStyle === 'italic')
       for (const d of drapes) {
-        const range = find(d.home, d.spot.text), { canvas, box } = d
+        if (only && d.home !== only) continue
+        const range = d.home.getClientRects().length ? find(d.home, d.spot.text) : null, { canvas, box } = d
         d.on = Boolean(range)
         canvas.hidden = !range
         if (!range) continue
@@ -133,22 +176,22 @@ export function createDrapes(words) {
         // The middle of the net on this canvas.
         d.x = left - x + (d.middle[0] - box.left) * em; d.y = top - y + (box.top - d.middle[1]) * em
         d.left = x; d.top = y
-        d.word = words.indexOf(range.startContainer.parentNode)
+        d.word = (d.home === nav ? links : words).indexOf(range.startContainer.parentNode)
         if (!set.has(d.home)) set.set(d.home, lines(d.home))
         d.shape = letters(d, set.get(d.home))
         d.stale = true; d.topAt = null; d.kept = false
       }
     },
-    /** The stout threads over the hero title, in px from its corner, for the strands that lay them. */
-    trims() {
-      return drapes.filter(d => d.on && d.word >= 0).flatMap(d => d.cobweb.cables.map(({ points, ...when }) => {
+    /** The stout threads over the hero title, or the menu, in px from its corner, for the strands that lay them. */
+    trims(home) {
+      return drapes.filter(d => d.on && d.word >= 0 && (home === nav) === (d.home === nav)).flatMap(d => d.cobweb.cables.map(({ points, ...when }) => {
         const size = d.em / METRES, line = points.map(([x, y]) => [d.left + d.x + x * size, d.top + d.y - y * size]), last = line.length - 1
         return { ...when, word: d.word, points: Array.from({ length: 61 }, (_, i) => { const u = (i / 60) * last, k = min(last - 1, floor(u)); return [0, 1].map(c => lerp(line[k][c], line[k + 1][c], u - k)) }) }
       }))
     },
-    pick(x, y, reach, take) {
+    pick(x, y, reach, take, home) {
       for (const d of drapes) {
-        if (!seen(d)) continue
+        if (!seen(d) || (home === nav) !== (d.home === nav) || d.spun < 1) continue
         const size = d.em / METRES, hit = d.cobweb.nearest(...local(d, x, y), reach / size)
         if (!hit) continue
         if (take) { d.cobweb.motion.take(hit); inHand = d }
@@ -156,15 +199,15 @@ export function createDrapes(words) {
       }
       return null
     },
-    /** `moved` is how far the page has scrolled since the last frame, in px; `made` tells how far a word of the title is, while it is being spun. */
-    step(dt, { moved, ink, paper, still, made }) {
-      const colours = ink + paper
+    /** `moved` is how far the page has scrolled since the last frame, in px; `made` and `linked` tell how far a word of the title, or of the menu, is, while it is being spun. */
+    step(dt, { moved, still, made, linked, ...ground }) {
       wind += ((dt && !still ? clamp(moved / dt / 900, -1.6, 1.6) : 0) - wind) * min(1, dt * 12)
       tick++
+      if (drapes.some(d => d.home === nav && seen(d))) follow(still)
       for (const [n, d] of drapes.entries()) {
-        const { motion } = d.cobweb, shown = seen(d)
+        const { motion } = d.cobweb, shown = seen(d), { ink, paper, bite } = d.home === nav ? NIGHT : ground, colours = ink + paper
         if (shown && Math.abs(wind) > 0.04) motion.kick(0, 0, (Math.random() - 0.5) * 0.5 * Math.abs(wind) * dt * 10, wind * dt * (1.6 + 1.2 * Math.random()), 0.3)
-        const making = d.word < 0 ? null : made?.(d.word), before = d.spun
+        const making = d.word < 0 ? null : (d.home === nav ? linked : made)?.(d.word), before = d.spun
         d.spun = making ? making.spun : min(1, d.spun + dt * 3)
         d.stale ||= motion.awake || colours !== d.colours || d.spun !== before || (making && making.filled < 1)
         motion.step(dt)
@@ -178,7 +221,7 @@ export function createDrapes(words) {
         if (idle && still) continue
         if (d !== inHand && (motion.awake || making || idle || airy) && (idle ? tick % 4 : (tick + n) % 2)) continue
         const x = d.x * dpr, y = d.y * dpr, size = d.em * dpr, { width, height } = d.canvas
-        const look = { x, y, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, dust: 0.66, ink, shape: d.shape, spun: d.spun,
+        const look = { x, y, unit: clamp(d.em / 150, 0.62, 1.3) * dpr, dust: 0.66, ink, bite, shape: d.shape, spun: d.spun,
           // Until its word has filled in, all of the silk lies on the bare page.
           paper: making && making.filled < 1 ? blend(ink, paper, making.filled) : paper }
         const ctx = d.canvas.getContext('2d'), sheets = on => { on.clearRect(0, 0, width, height); d.cobweb.draw(on, { ...look, size: size / METRES, haze: size / 420 }) }

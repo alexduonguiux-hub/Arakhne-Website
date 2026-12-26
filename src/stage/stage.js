@@ -45,7 +45,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   })
   const pacer = createWalker([], { sway: () => [0, 0] }) // on the bare page
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
-  const menu = createMenu({ renderer, canvas })
+  const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.dpr, nav); return drapes.trims(nav) } })
   const poster = createPoster(sheet, {
     canvas,
     paint(picture, width, height, dt) {
@@ -326,7 +326,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       body.lean += aim
     } else aim = 0
 
-    drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, ...ground })
+    drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, linked: menu.made, ...ground })
     if (poster.step(dt, { still: reduced })) blank = false
     webNow = picture.web && !picture.web.burst && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
     if (!picture.web && !picture.body) {
@@ -365,6 +365,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   }
 
   function pick(x, y, reach, take) {
+    if (drapes.nav.closest('dialog').open) return drapes.pick(x, y, reach, take, drapes.nav)
     const found = poster.pick(x, y, reach, take) ?? drapes.pick(x, y, reach, take)
     if (found) return found
     if (poster.covers(x, y)) return null
@@ -389,14 +390,19 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   const cursor = name => { if (document.documentElement.dataset.hand !== name) document.documentElement.dataset.hand = name }
   const point = (x, y) => { if (!held) cursor(pick(x, y, 12, false) ? 'open' : '') }
-  const free = e => !still.matches && !(e.target instanceof Element && e.target.closest(NONE))
+  // Silk on the menu can be pulled too, even where it lies on a link.
+  const free = (e, links) => {
+    const busy = e.target instanceof Element && e.target.closest(NONE)
+    return !still.matches && (!busy || busy.contains(drapes.nav) || (links && drapes.nav.contains(busy)))
+  }
+  let pulled = 0
 
   addEventListener('pointerdown', e => {
-    if (e.button || held || !free(e) || intro?.on) return
+    if (e.button || held || !free(e, true) || intro?.on) return
     const found = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 14 : 24, true)
     if (!found) return
     held = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }
-    cursor('closed')
+    if (free(e)) cursor('closed') // on a link, not before it is pulled: it may be a click
   })
   // No text selection while a strand is in hand.
   addEventListener('mousedown', e => { if (held) e.preventDefault() })
@@ -404,6 +410,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (held?.id === e.pointerId) {
       const dx = e.clientX - held.x, dy = e.clientY - held.y
       held.moved = max(held.moved, hypot(dx, dy))
+      if (held.moved >= 5) cursor('closed')
       held.pull(dx, dy)
       return
     }
@@ -423,11 +430,14 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (held?.id !== e.pointerId) return
     held.release()
     if (e.type === 'pointerup' && held.moved < 5) held.tap?.()
+    if (held.moved >= 5) pulled = e.timeStamp
     held = null
     cursor('')
   }
   addEventListener('pointerup', letGo)
   addEventListener('pointercancel', letGo)
+  // Whoever has pulled at the silk on a link did not mean the link.
+  addEventListener('click', e => { if (pulled && e.timeStamp - pulled < 60) { e.preventDefault(); e.stopPropagation() } pulled = 0 }, true)
   for (const type of ['wheel', 'keydown', 'pointerdown', 'touchmove']) addEventListener(type, () => { if (intro?.on) intro.hurry(); if (menu.on) menu.hurry() }, { passive: true })
 
   document.addEventListener('visibilitychange', () => {
@@ -448,6 +458,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     /** With `go` (which moves the page) the dark lifts on the new place. */
     closeMenu(go) { menu.close(go && (() => { go(); scrollAt = colour = null })) },
     menuClosed: menu.end,
+    /** The menu was opened without her part in it; it still has its cobwebs. */
+    menuShown() { drapes.layout(view.dpr, drapes.nav) },
     get marks() { return view.marks },
     get state() { return { held: held?.on, shown, web: webNow, silk: silk.awake, intro: intro?.on ? intro.now : null, menu: menu.on ? menu.now : null, paces } },
     /** Stops the loop and draws one settled frame, for screenshots. */

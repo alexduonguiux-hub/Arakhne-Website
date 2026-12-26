@@ -59,12 +59,12 @@ headlines = {
     '.thread__title': r'thread__title">(.*?)</h2>',
 }
 spots = {s['in']: bool(s.get('italic')) for s in json.loads((root / 'src/data/cobwebs.json').read_text())}
-assert set(spots) == {'.hero__title', *headlines}, spots
+assert set(spots) == {'.hero__title', '.menu nav', *headlines}, spots
 data = {
     'unitsPerEm': TTFont(upright)['head'].unitsPerEm,
     'headlines': [],
     'title': {'words': title.split(), 'outlines': shapes(outline(upright, 400, title, {}))},
-    'menu': [{'text': t, 'outlines': shapes(outline(upright, 400, t, {}))[0]} for t in menu],
+    'menu': [{'text': t, 'outlines': shapes(outline(upright, 400, t, {}))[0], 'slanted': shapes(outline(italic, 400, t, {}))[0]} for t in menu], # slanted under the pointer
     'prices': [{'text': plain(t), 'outlines': shapes(outline(italic if slanted else upright, 400, plain(t), {'case': 1, 'zero': 1, 'liga': 0, 'calt': 0}))[0]} for slanted, t in prices],
 }
 for where, pattern in headlines.items():

@@ -30,7 +30,7 @@ export function createNet({ nodes, edges, pinned, spring }) {
   /** One moving copy of the net. `onMove` is called with the displacement of every node. */
   function createMotion(onMove) {
     const d = new Float32Array(n * 2), v = new Float32Array(n * 2), f = new Float32Array(n * 2)
-    const shown = new Float32Array(n * 2)
+    const shown = new Float32Array(n * 2), base = new Float32Array(n * 2)
     let grab = null, awake = false, spare = 0
     // The patch that swings as one piece, on top of the ripples that run along the strands.
     const soft = { x: 0, y: 0, vx: 0, vy: 0, w: new Float32Array(n) }
@@ -80,7 +80,7 @@ export function createNet({ nodes, edges, pinned, spring }) {
         for (let i = 0; i < d.length; i++) most = max(most, Math.abs(d[i]), Math.abs(v[i]) * 0.02)
         awake = Boolean(grab) || most > 0.00012
         if (!awake) this.rest()
-        for (let i = 0; i < n; i++) { shown[i * 2] = moved(i, 0); shown[i * 2 + 1] = moved(i, 1) }
+        for (let i = 0; i < n; i++) { shown[i * 2] = moved(i, 0) + base[i * 2]; shown[i * 2 + 1] = moved(i, 1) + base[i * 2 + 1] }
         onMove?.(shown)
       },
       take({ e, t }) {
@@ -107,7 +107,12 @@ export function createNet({ nodes, edges, pinned, spring }) {
         const h = p.a === undefined ? nearest(p[0], p[1]) : p, a = (h.a ?? edges[h.e][0]) * 2, b = (h.b ?? edges[h.e][1]) * 2
         return [shown[a] + (shown[b] - shown[a]) * h.t, shown[a + 1] + (shown[b + 1] - shown[a + 1]) * h.t]
       },
-      rest() { for (const list of [d, v, shown]) list.fill(0); soft.x = soft.y = soft.vx = soft.vy = 0; grab = null; awake = false; onMove?.(shown) },
+      /** What the net is tied to moves by `by` (metres, for every node); the net itself comes after it. */
+      shift(by) {
+        for (let i = 0; i < n; i++) for (const k of [0, 1]) { const at = i * 2 + k; if (!pinned[i]) d[at] += base[at] - by[i][k]; base[at] = by[i][k] }
+        awake = true
+      },
+      rest() { d.fill(0); v.fill(0); shown.set(base); soft.x = soft.y = soft.vx = soft.vy = 0; grab = null; awake = false; onMove?.(shown) },
     }
   }
 

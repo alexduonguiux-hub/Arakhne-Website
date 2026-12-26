@@ -7,6 +7,8 @@ import { createIntro } from './intro.js'
 import { createMenu } from './menu.js'
 import { createPoster } from './poster.js'
 import { createDrapes } from './drapes.js'
+import { createTitle } from './title.js'
+import { createStrip } from './strands.js'
 import { createScript } from './script.js'
 import { priceStrokes } from './letters.js'
 import { createHang, STARTLE } from './hang.js'
@@ -31,11 +33,11 @@ async function download(url, bytes, onLoad) {
   return all.buffer
 }
 
-export async function createStage({ canvas, poster: sheet, words, prices, guides, url, bytes, opening, measure, onLoad, onFrame, onOpen, ready, sound }) {
-  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
+export async function createStage({ canvas, poster: sheet, words, prices, guides, url, bytes, opening, measure, onLoad, onFrame, onTitle, onOpen, ready, sound }) {
+  const gl = canvas.getContext('webgl', { antialias: true, alpha: true, stencil: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
   if (!gl) throw Error('WebGL is not available')
   const model = parseModel(await download(url, bytes, onLoad))
-  const { header, data } = model
+  const { header } = model
   const web = createWeb(model, FIT), silk = web.createMotion(), dragline = createThread()
   const renderer = createRenderer(gl, model, web)
   const limbs = createHang(), whims = createWhims()
@@ -48,7 +50,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     },
   })
   const under = { x: 0, size: 1, near: 1 } // the web below her feet, for the ear
-  const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
+  const title = createTitle({ renderer, web, words, full: !/[?&]title=outline\b/.test(location.search) })
+  const intro = opening ? createIntro({ title, onEnd: onOpen }) : null
   let waiting = Boolean(intro) // for leave to begin
   const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.dpr, nav); return drapes.trims(nav) } })
   const poster = createPoster(sheet, {
@@ -71,7 +74,6 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
   const swing = { a: 0, v: 0, lag: 0, by: null }
   const heard = { spin: 0, size: 0, cut: 0, burst: false }
   const rotations = [], translations = []
-  const open = new Float32Array(header.groups)
 
   // ── Time. The scroll says where things should be; these say how fast they may get there.
   const tempo = { dt: 0, instant: false }
@@ -110,13 +112,14 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     canvas.height = Math.round(m.canvasH * dpr)
     poster.resize(dpr)
     drapes.layout(dpr)
-    if (intro?.on) intro.layout(m.titleBox, drapes.trims())
     menu.layout()
     // The prices, three lines of them, for her to write.
     const strokes = priceStrokes(prices, m.priceBox, max(1.7, m.titleSize / 88))
     bill = strokes.length ? createScript(strokes, { begin: 0.75, span: 1.9, mess: 0.4 }) : null
-    if (bill) renderer.setScript('prices', bill)
+    if (bill) renderer.setScript('prices', bill.threads(clamp(m.titleSize / 100, 0.9, 1.3)))
     L = Object.assign(layout(m), { follow, run, walk, at, start, titleW: m.titleBox.width, guides, bill: bill ?? { begin: 0, end: 0.1 } })
+    title.layout(m.titleBox, m.heroTop, L.plate, m.titleSize, intro?.on ? drapes.trims() : [])
+    if (!title.on) intro?.finish()
     blank = false
   }
 
@@ -197,22 +200,12 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     return drawn(u => [tip.anchor + side * u * left + lash * u * u * sin(t * 13 - u * 8), top + length * left * u - 0.6 * lash * u ** 3 * (1 - cos(t * 13 - u * 8))], length, size, 1 - ramp(t, 0.55, 1.1))
   }
 
-  /** A thread along `at`, from the share `from` of its `length` on. */
+  /** A thread along `at`, from the share `from` of its `length` on: a stout one, and a finer one that winds about it. */
   function drawn(at, length, size, alpha, from = 0) {
     if (alpha <= 0.01 || length <= 0 || from >= 1) return null
-    const q = size * 0.6, n = 32, path = new Float32Array((n + 1) * 4)
-    for (let i = 0; i <= n; i++) path.set([...at(lerp(from, 1, i / n)), 0, 0.3 * alpha], i * 4)
-    const source = data.lineDots, tile = 0.72 * size, out = []
-    for (let base = 0; base < length; base += tile) {
-      for (let i = 0; i < source.length; i += 4) {
-        const d = base + source[i + 1] * tile
-        if (d > length) break
-        if (d < from * length) continue
-        const [x, y] = at(d / length)
-        out.push(x + source[i] * q, y, source[i + 2] * q, source[i + 3] * alpha)
-      }
-    }
-    return { path, dots: Float32Array.from(out) }
+    const strip = createStrip(), wide = clamp(size / 1500, 0.8, 1.5), n = 48
+    for (const [stray, much, width] of [[0, 0.8, 1.2], [1.5, 0.42, 0.5]]) strip.add(Array.from({ length: n + 1 }, (_, i) => { const u = lerp(from, 1, i / n), [x, y] = at(u); return [x + stray * wide * sin(u * length * 0.021) * sin(u * length * 0.0047 + 1), y, much * alpha] }), width * wide)
+    return strip
   }
 
   const lens = size => 1.72 * size // focal length the model was drawn for
@@ -224,9 +217,16 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     const tilt = qmul(qaxis(1, 0, 0, picture.pitch + parallax[1] * airy * lerp(1, 0.45, held * (body ? body.planted : 1))),
       qaxis(0, 1, 0, picture.yaw + parallax[0] * airy * lerp(1, 0.4, held)))
     const scene = { night: picture.night, web: null, body: null, line: null }, focal = body && lens(body.size)
-    if (web) {
-      model.webOpening(web.spin, open)
-      scene.web = { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open, fit: FIT, turn: tilt, motion, clip: web.clip, soft: web.soft }
+    const spun = (web, motion) => web && { x: web.x, y: web.y, size: web.size, focal: lens(web.size), alpha: web.alpha, open: model.webOpening(web.spin, new Float32Array(header.groups)), fit: FIT, turn: tilt, motion, clip: web.clip, soft: web.soft, laid: 0 }
+    scene.web = spun(web, motion)
+    scene.behind = spun(picture.behind)
+    if (picture.plate && title.on) {
+      // Part of the web, as soon as there is one.
+      const { x, y, size } = picture.plate, on = { x, y, size, focal: lens(size), turn: qmix([0, 0, 0, 1], tilt, picture.tied) }
+      title.ride(silk)
+      scene.title = title.scene(on, picture.inked ?? 1, picture.tied)
+      if (scene.web) scene.web.laid = 1
+      scene.laid = title.transform(on, header.center[2], max(0, scrollY - view.marks[1][1]))
     }
     if (body) {
       if (web && motion.awake) {
@@ -323,7 +323,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     L.going = going
     const { i, t, q } = locate(scrollAt)
     // In the opening the web of the hero waits for the title.
-    if (intro?.on && !reduced && i === 0 && !menu.on) start('burst', max(0, intro.now - intro.script.end - BURST))
+    if (intro?.on && !reduced && i === 0 && !menu.on) start('burst', max(0, intro.now - title.script.end - BURST))
     let picture = frame(L, i, t, q), opening = intro?.on
     if (opening) {
       if (reduced || i > 0) intro.finish()
@@ -333,6 +333,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
         picture = intro.act(picture, L)
       }
     }
+    title.step(menu.on ? 0 : dt, intro?.on ? intro.now : null)
     // A thread that was flying off when the menu opened has long gone when it closes.
     gone = picture.cut > 0 && (gone || menu.on)
     if (menu.on) picture = menu.act(picture, L)
@@ -392,6 +393,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
     drapes.step(dt, { moved: scrollAt - previous, still: reduced, made: intro?.on ? intro.made : null, linked: menu.made, ...ground })
     if (poster.step(dt, { still: reduced })) blank = false
     webNow = picture.web && picture.web.alpha > 0.05 && picture.web.spin > 0.97 ? picture.web : null
+    if (webNow) webNow.titled = Boolean(picture.plate)
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
       shown = null
@@ -401,8 +403,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
       sway += ((body ? (body.on === 'web' ? 1 - body.planted : 1) : 0) - sway) * (1 - exp(-dt * 2))
       listen(dt, picture, body?.slide ?? 0, reduced || jump || tempo.settling)
       const scene = compose(picture, dt, [pointer.x + (reduced ? 0 : 0.12 * sway * sin(clock * 0.53)), pointer.y])
-      const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
-        scene.script = { name, x, y, now, radius }
+      const spray = (name, script, now, x, y) => {
+        if (name !== 'title') scene.script = { name, x, y, now, size: 1, focal: 1e6, deep: 0 }
         // Every shot kicks her back a little.
         scene.strands = script.air(scene.tip, x, y, now, way => {
           dragline.nudge(clamp(-way * 0.03, -20, 20), -16)
@@ -410,10 +412,11 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
           sound?.shot(scene.tip.x + way)
         })
       }
-      if (opening && intro.on && scene.tip) spray('title', intro.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
+      if (opening && intro.on && scene.tip) spray('title', title.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
       if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - scrollY)
-      if (menu.on && menu.script && scene.tip) spray('menu', menu.script, menu.now, 0, 0, menu.radius)
+      if (menu.on && menu.script && scene.tip) spray('menu', menu.script, menu.now, 0, 0)
       if (webNow) webNow.turn = scene.web.turn
+      if (scene.laid) onTitle(scene.laid)
       renderer.render(canvas.width, canvas.height, view.dpr, scene)
       canvas.style.opacity = picture.opacity
     }
@@ -453,7 +456,8 @@ export async function createStage({ canvas, poster: sheet, words, prices, guides
       if (near) return { on: 'spider', tap: startle, pull() {}, release() {} }
     }
     if (!webNow || !within(x, y)) return null
-    const hit = web.nearest(...onWeb(x, y), reach / webNow.size)
+    // Whoever takes hold of a letter of the title has the strands around it in hand.
+    const at = onWeb(x, y), hit = web.nearest(...at, reach / webNow.size) ?? (webNow.titled && title.near(...at, (0.7 * reach) / webNow.size) ? web.nearest(...at, 0.1) : null)
     if (!hit) return null
     const { size } = webNow
     if (take) silk.take(hit)

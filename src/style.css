@@ -173,10 +173,8 @@ section { position: relative; z-index: 3; }
 @keyframes arrive { from { opacity: 0; } }
 .nav { transition: opacity .7s; }
 .loading .nav { opacity: 0; }
-.hero__title span { transition: opacity .5s; }
 .loading .hero__title { visibility: hidden; }
-.loading .hero__title span { visibility: visible; }
-.loading .hero__title span:not(.spun) { opacity: 0; }
+.woven .hero__title { color: transparent; transform-origin: 0 0; } /* it is drawn as a part of the web (src/stage/title.js) */
 
 /* Silk under the hand */
 html { touch-action: pan-y pinch-zoom; }

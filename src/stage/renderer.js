@@ -55,75 +55,89 @@ void main(){
   gl_FragColor = vec4(clamp(vec3(t) + vec3(.004, 0., -.012), 0., 1.)*a, a);
 }`
 
-const silkVertex = `${common}
+// Silk. A thread is a ribbon as wide as it is told to be, in pixels, whatever the size and the angle
+// of what it belongs to. `on` is what it runs on: the web itself, or text (letters, and what ties them to the web).
+const silkVertex = on => `${common}
+#define ${on}
 uniform float uUnit;
 uniform vec4 uTurn;
+uniform float uAlpha;
+uniform vec2 uWide;      // pixels to a unit of width, and 1; or 0 for the bare course
+uniform float uAhead;    // a few pixels, in its own measures
+attribute vec4 aPlace;   // x, y, side, width
+attribute vec3 aCourse;  // the way it runs there, and how strong it is
+attribute vec2 aTag;     // web: its group; text: when it is laid, when it is absorbed
+attribute vec2 aShift;   // how far it has been pulled there, metres
+attribute vec3 aLaid;    // where the web and the title are tied together: how far it is drawn aside, and how much fainter it is
+uniform float uLaid;
+varying vec4 vLine;      // distance from the middle, half the width, strength, age
+varying float vFull;     // how far the letter it belongs to has filled in
+#ifdef WEB
 uniform float uOpen[12];
 uniform vec2 uFit;       // horizontal and vertical gather of the outer rings
-uniform float uAlpha;
 uniform vec4 uClip;      // left, top, right, bottom of where it may be seen
 uniform float uSoft;     // how far inside of that it begins to thin out
-attribute vec4 aPosition;
-attribute vec4 aInk;
-attribute vec2 aShift;   // how far this mark has been pulled, metres
-varying vec3 vDot;
 float gather(float x, float k){ return abs(x) <= .155 ? x : sign(x)*(.155 + (abs(x) - .155)*k); }
+#else
+uniform float uNow;
+uniform float uStay;     // how much of the threads is left when the text has filled in
+#endif
+vec4 seat(vec2 at, float f){
+  vec2 p = at*uUnit*f;
+#ifdef WEB
+  p = vec2(gather(p.x, uFit.x), gather(p.y, uFit.y));
+#endif
+  return place(rot(uTurn, vec3(p + (aShift + aLaid.xy*uLaid)*min(1., f*f), 0.)), 0.);
+}
 void main(){
-  int g = int(aInk.y + .5);
-  float f = uOpen[g];
-  vec3 p = aPosition.xyz*uUnit*f;
-  p.xy = vec2(gather(p.x, uFit.x), gather(p.y, uFit.y));
-  p.xy += aShift*min(1., f*f);
-  p = rot(uTurn, p);
-  gl_Position = f < .009 ? vec4(2., 2., 2., 1.) : place(p, 0.);
-  float r = aPosition.w*uUnit/16.*f*uObject.z/gl_Position.w;
-  float radius = sqrt(r*r + uScreen.w*uScreen.w);
-  float extent = ceil(radius + 1.)*2.;
-  gl_PointSize = extent;
-  float facing = .38 + .62*sqrt(abs(rot(uTurn, vec3(0., 0., 1.)).z));
-  float a = aInk.x/255.*min(1., f*3.)*facing*uAlpha;
-  if (aPosition.w > 0.) a *= min(1., (r + .007)/(.71*radius));
-  vec2 seen = vec2(gl_Position.x/gl_Position.w + 1., 1. - gl_Position.y/gl_Position.w)*.5*uScreen.xy, near = min(seen - uClip.xy, uClip.zw - seen);
+  float f = 1., a = aCourse.z*uAlpha, wide = aPlace.w, age = 1.;
+  vFull = 1.;
+#ifdef WEB
+  f = uOpen[int(aTag.x + .5)];
+  a *= min(1., f*3.);
+#else
+  age = uNow - aTag.x;
+  wide *= 1. + 1.2*exp(-max(age, 0.)*9.);
+  vFull = smoothstep(aTag.y, aTag.y + .5, uNow);
+  a *= 1. - vFull*(1. - uStay);
+#endif
+  a *= 1. - aLaid.z*uLaid;
+  a *= .38 + .62*sqrt(abs(rot(uTurn, vec3(0., 0., 1.)).z));
+  vec4 here = seat(aPlace.xy, f), ahead = seat(aPlace.xy + aCourse.xy*uAhead, f);
+  vec2 way = (ahead.xy/ahead.w - here.xy/here.w)*uScreen.xy;
+  way /= max(length(way), 1e-6);
+  wide *= uWide.x;
+  float half_ = max(.5, .5*wide), reach = (half_ + 1.)*aPlace.z*uWide.y;
+#ifdef WEB
+  vec2 seen = vec2(here.x/here.w + 1., 1. - here.y/here.w)*.5*uScreen.xy, near = min(seen - uClip.xy, uClip.zw - seen);
   a *= smoothstep(0., uSoft, min(near.x, near.y));
-  vDot = vec3(a, extent, radius);
+#endif
+  gl_Position = f < .009 ? vec4(2., 2., 2., 1.) : here + vec4(vec2(-way.y, way.x)*reach*2./uScreen.xy*here.w, 0., 0.);
+  vLine = vec4(reach, half_, a*min(1., wide), age);
 }`
 
-// Strokes of silk that appear one mark after another: the hero title and the prices.
-const strokeVertex = `precision highp float;
-uniform vec4 uScreen;    // width, height, minimum radius, pixel ratio
-uniform vec4 uStroke4;   // corner x, y, time, radius
-attribute vec4 aMark;    // x, y, when it is laid, when it is absorbed
-varying vec3 vDot;
-void main(){
-  vec2 at = uStroke4.xy + aMark.xy;
-  gl_Position = vec4(at.x*2./uScreen.x - 1., 1. - at.y*2./uScreen.y, 0., 1.);
-  float age = uStroke4.z - aMark.z;
-  float radius = sqrt(pow(uStroke4.w*(1. + 1.3*exp(-max(age, 0.)*9.))*uScreen.w, 2.) + uScreen.z*uScreen.z);
-  float extent = ceil(radius + 1.)*2.;
-  gl_PointSize = extent;
-  float a = step(0., age)*(1. - smoothstep(aMark.w, aMark.w + .5, uStroke4.z));
-  vDot = vec3(a, extent, radius);
-}`
-
+// Threads that are new in every picture, already in pixels: the one at her tail, and silk in the air.
 const threadVertex = `precision highp float;
-uniform vec4 uScreen;
-attribute vec4 aDot;     // x, y, radius, alpha
-varying vec3 vDot;
+uniform vec3 uScreen;    // width and height in CSS pixels, pixel ratio
+attribute vec4 aAt;      // x, y, side times width, strength
+attribute vec2 aWay;
+varying vec4 vLine;
+varying float vFull;
 void main(){
-  gl_Position = vec4(aDot.x*2./uScreen.x - 1., 1. - aDot.y*2./uScreen.y, 0., 1.);
-  float radius = sqrt(aDot.z*aDot.z + uScreen.w*uScreen.w);
-  float extent = ceil(radius + 1.)*2.;
-  gl_PointSize = extent;
-  vDot = vec3(aDot.w, extent, radius);
+  vFull = 1.;
+  float wide = abs(aAt.z)*uScreen.z, half_ = max(.5, .5*wide), reach = (half_ + 1.)*sign(aAt.z);
+  vec2 at = aAt.xy + vec2(-aWay.y, aWay.x)*reach/uScreen.z;
+  gl_Position = vec4(at.x*2./uScreen.x - 1., 1. - at.y*2./uScreen.y, 0., 1.);
+  vLine = vec4(reach, half_, aAt.w*min(1., wide), 1.);
 }`
 
 const inkFragment = `precision highp float;
-varying vec3 vDot;
+varying vec4 vLine;
+varying float vFull;
 uniform vec3 uInk;
-uniform bool uStroke;
+uniform float uFlat;     // how much of a plain shape
 void main(){
-  float a = vDot.x;
-  if (!uStroke) a *= clamp(vDot.z + .5 - length((gl_PointCoord - .5)*vDot.y), 0., 1.);
+  float a = uFlat > 0. ? uFlat*vFull : step(0., vLine.w)*vLine.z*clamp(vLine.y + .5 - abs(vLine.x), 0., 1.);
   gl_FragColor = vec4(uInk*a, a);
 }`
 
@@ -167,119 +181,156 @@ export function createRenderer(gl, model, web) {
   }
 
   const spider = build(spiderVertex(header.slots.length), spiderFragment)
-  const silk = build(silkVertex, inkFragment)
+  const silk = build(silkVertex('WEB'), inkFragment)
+  const text = build(silkVertex('TEXT'), inkFragment)
   const thread = build(threadVertex, inkFragment)
-  const stroke = build(strokeVertex, inkFragment)
 
   const surface = { p: buffer(data.surfacePosition), n: buffer(data.surfaceNormal), i: buffer(data.surfaceIndex, gl.ELEMENT_ARRAY_BUFFER), count: data.surfaceIndex.length }
   const marks = { p: buffer(data.dotPosition), n: buffer(data.dotNormal), k: buffer(data.dotInk), count: data.dotInk.length / 4 }
-  const dots = { p: buffer(data.silkPosition), k: buffer(data.silkInk), count: data.silkInk.length / 4 }
-
-  // A faint continuous line under the stippled silk.
-  const lines = { p: buffer(web.lineP), k: buffer(web.lineK), count: web.lineK.length / 4 }
-  const pulled = { dots: gl.createBuffer(), lines: gl.createBuffer() }
-  const scripts = {}
-  const upload = (b, array) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, array, gl.DYNAMIC_DRAW) }
-  const threadBuffer = gl.createBuffer(), threadLine = gl.createBuffer(), strandBuffer = gl.createBuffer()
+  const upload = (b, array, usage = gl.DYNAMIC_DRAW) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, array, usage) }
+  // The title alone can have more corners than 16 bits can count.
+  const long = Boolean(gl.getExtension('OES_element_index_uint')), Joins = long ? Uint32Array : Uint16Array, COUNT = long ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT, BYTES = Joins.BYTES_PER_ELEMENT
+  /** Threads from strands.js on the card. */
+  const strands = ({ place, course, tags, laid, joins }, kept = {}) => {
+    for (const [name, array] of Object.entries({ place, course, tags, laid })) upload((kept[name] ??= gl.createBuffer()), Float32Array.from(array), gl.STATIC_DRAW)
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, (kept.joins ??= gl.createBuffer()))
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Joins.from(joins), gl.STATIC_DRAW)
+    return Object.assign(kept, { shift: kept.shift ?? gl.createBuffer(), count: joins.length })
+  }
+  const orb = strands(web.strands), scripts = {}
+  const stripAt = gl.createBuffer(), stripWay = gl.createBuffer()
 
   const bones = new Float32Array(header.slots.length * 8)
   gl.enable(gl.CULL_FACE)
   gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
   gl.clearColor(0, 0, 0, 0)
 
+  let ink = [0, 0, 0], frame = [0, 0, 1]
+
+  /** Makes a program ready for silk that lies on `on` ({ x, y, size, focal, turn, alpha }); `unit` turns its measures into metres. */
+  function begin(program, on, unit, thick) {
+    const [width, height, dpr] = frame, { turn = [0, 0, 0, 1], size, focal, alpha = 1 } = on, hub = qrot(turn, [0, 0, on.deep ?? header.center[2]])
+    gl.useProgram(program.program)
+    gl.uniform4f(program.u.uScreen, width, height, focal * dpr, 1)
+    gl.uniform3f(program.u.uObject, (on.x + hub[0] * size) * dpr, (on.y - hub[1] * size) * dpr, size * dpr)
+    gl.uniform1f(program.u.uUnit, unit)
+    gl.uniform4fv(program.u.uTurn, turn)
+    gl.uniform1f(program.u.uAlpha, alpha)
+    gl.uniform2f(program.u.uWide, thick * dpr, 1)
+    gl.uniform1f(program.u.uAhead, 3 / (size * unit))
+    gl.uniform3fv(program.u.uInk, ink)
+    gl.uniform1f(program.u.uFlat, 0)
+  }
+  /** Its threads; `shift` is how far each of their corners has been pulled. */
+  function hold(program, kept, shift, laid = 0) {
+    gl.uniform1f(program.u.uLaid, laid)
+    if (!laid) gl.vertexAttrib3f(program.at('aLaid'), 0, 0, 0)
+    if (shift) upload(kept.shift, shift)
+    else gl.vertexAttrib2f(program.at('aShift'), 0, 0)
+    bind([[program.at('aPlace'), kept.place, gl.FLOAT], [program.at('aCourse'), kept.course, gl.FLOAT, 3], [program.at('aTag'), kept.tags, gl.FLOAT, 2], ...(shift ? [[program.at('aShift'), kept.shift, gl.FLOAT, 2]] : []), ...(laid ? [[program.at('aLaid'), kept.laid, gl.FLOAT, 3]] : [])])
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, kept.joins)
+  }
+
+  function drawWeb(web) {
+    if (!web || !(web.alpha > 0.002)) return
+    begin(silk, web, 1, Math.min(1.5, Math.max(0.72, web.size / 2000)))
+    gl.uniform1fv(silk.u.uOpen, web.open)
+    gl.uniform2fv(silk.u.uFit, web.fit)
+    gl.uniform4fv(silk.u.uClip, (web.clip ?? [-1e5, -1e5, 1e5, 1e5]).map(v => v * frame[2]))
+    gl.uniform1f(silk.u.uSoft, (web.soft ?? 1) * frame[2])
+    hold(silk, orb, web.motion?.awake && web.motion.shift, web.laid)
+    gl.drawElements(gl.TRIANGLES, orb.count, COUNT, 0)
+  }
+
+  /** Text made of silk. If it is part of the web, no strand is to be seen inside of its letters: they end at the outlines. */
+  function drawText(script) {
+    const kept = script && scripts[script.name]
+    if (!kept || script.alpha <= 0.002) return
+    begin(text, script, script.unit ?? 1, 1)
+    gl.uniform1f(text.u.uNow, script.now)
+    gl.uniform1f(text.u.uStay, !kept.fill ? 0 : script.full ? 0.3 : 1)
+    hold(text, kept, script.shift, script.laid)
+    if (kept.fill) {
+      // First what comes under the letters, then a hole for each, or ink where they are to be full, then its outline.
+      gl.drawElements(gl.TRIANGLES, kept.under, COUNT, 0)
+      gl.uniform2f(text.u.uWide, 1, 0)
+      gl.uniform1f(text.u.uFlat, script.alpha ?? 1)
+      gl.uniform1f(text.u.uNow, 1e6)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, kept.fill)
+      gl.enable(gl.STENCIL_TEST)
+      gl.colorMask(false, false, false, false)
+      gl.stencilFunc(gl.ALWAYS, 0, 255)
+      gl.stencilOpSeparate(gl.FRONT, gl.KEEP, gl.KEEP, gl.INCR_WRAP)
+      gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP)
+      gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
+      gl.colorMask(true, true, true, true)
+      gl.stencilFunc(gl.NOTEQUAL, 128, 127)
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE)
+      gl.blendFunc(gl.ZERO, gl.ONE_MINUS_SRC_ALPHA)
+      gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      if (script.full) {
+        gl.stencilFunc(gl.EQUAL, 128, 255)
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.ZERO)
+        gl.uniform1f(text.u.uNow, script.now)
+        gl.drawElements(gl.TRIANGLES, kept.filled, COUNT, 0)
+      }
+      gl.disable(gl.STENCIL_TEST)
+      gl.uniform2f(text.u.uWide, frame[2], 1)
+      gl.uniform1f(text.u.uFlat, 0)
+      gl.uniform1f(text.u.uNow, script.now)
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, kept.joins)
+    }
+    const from = kept.under ?? 0
+    gl.drawElements(gl.TRIANGLES, kept.count - from, COUNT, from * BYTES)
+  }
+
+  function drawStrip(strip) {
+    if (!strip?.at.length) return
+    gl.useProgram(thread.program)
+    gl.uniform3f(thread.u.uScreen, frame[0] / frame[2], frame[1] / frame[2], frame[2])
+    gl.uniform3fv(thread.u.uInk, ink)
+    gl.uniform1f(thread.u.uFlat, 0)
+    upload(stripAt, Float32Array.from(strip.at))
+    upload(stripWay, Float32Array.from(strip.way))
+    bind([[thread.at('aAt'), stripAt, gl.FLOAT], [thread.at('aWay'), stripWay, gl.FLOAT, 2]])
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, strip.at.length / 4)
+  }
+
   return {
-    /** Keeps a text as marks [x, y, laid, absorbed] and the pairs of marks a line joins. */
-    setScript(name, { marks, joins }) {
-      const script = (scripts[name] ??= { marks: gl.createBuffer(), joins: gl.createBuffer() })
-      upload(script.marks, marks)
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, script.joins)
-      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, joins, gl.STATIC_DRAW)
-      Object.assign(script, { points: marks.length / 4, count: joins.length })
+    /** The most points a text can have. */
+    most: long ? 1e6 : 32767,
+    /**
+     * Keeps a text as threads. `under` is how many of its joins come before the letters, and `fill`
+     * the triangles that cover them, fan by fan, if they are to hide what is behind.
+     */
+    setScript(name, threads, { fill, under } = {}) {
+      const kept = (scripts[name] = strands(threads, scripts[name]))
+      if (!fill) return
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, (kept.fill ??= gl.createBuffer()))
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, Joins.from(fill), gl.STATIC_DRAW)
+      Object.assign(kept, { under, filled: fill.length })
     },
+    /** How far each corner of the web is drawn aside where it is tied to the title, in metres, and how much fainter it is there. */
+    setWeave(laid) { upload(orb.laid, laid, gl.STATIC_DRAW) },
     /** width and height in device pixels; every length in `scene` is in CSS pixels. */
     render(width, height, dpr, scene) {
-      const { night } = scene
-      const ink = [18 + 220 * night, 18 + 217 * night, 18 + 212 * night].map(v => v / 255)
+      const { night, body } = scene
+      ink = [18 + 220 * night, 18 + 217 * night, 18 + 212 * night].map(v => v / 255)
+      frame = [width, height, dpr]
       gl.viewport(0, gl.drawingBufferHeight - height, width, height)
       gl.depthMask(true)
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT)
       gl.disable(gl.DEPTH_TEST)
+      gl.disable(gl.CULL_FACE)
       gl.enable(gl.BLEND)
-
-      const { web, line, body } = scene
-      if (web && web.alpha > 0.002) {
-        const hub = qrot(web.turn, [0, 0, header.center[2]])
-        gl.useProgram(silk.program)
-        gl.uniform4f(silk.u.uScreen, width, height, web.focal * dpr, 0.42 * Math.max(1, dpr * 0.75))
-        gl.uniform3f(silk.u.uObject, (web.x + hub[0] * web.size) * dpr, (web.y - hub[1] * web.size) * dpr, web.size * dpr)
-        gl.uniform1f(silk.u.uUnit, header.silkScale)
-        gl.uniform4fv(silk.u.uTurn, web.turn)
-        gl.uniform1fv(silk.u.uOpen, web.open)
-        gl.uniform2fv(silk.u.uFit, web.fit)
-        gl.uniform1f(silk.u.uAlpha, web.alpha)
-        gl.uniform4fv(silk.u.uClip, (web.clip ?? [-1e5, -1e5, 1e5, 1e5]).map(v => v * dpr))
-        gl.uniform1f(silk.u.uSoft, (web.soft ?? 1) * dpr)
-        const moving = web.motion?.awake
-        if (moving) { upload(pulled.dots, web.motion.dots); upload(pulled.lines, web.motion.lines) }
-        gl.vertexAttrib2f(silk.at('aShift'), 0, 0) // read when nothing is pulled
-        gl.uniform3fv(silk.u.uInk, ink)
-        gl.uniform1i(silk.u.uStroke, 1)
-        bind([[silk.at('aPosition'), lines.p, gl.SHORT], [silk.at('aInk'), lines.k, gl.UNSIGNED_BYTE], ...(moving ? [[silk.at('aShift'), pulled.lines, gl.FLOAT, 2]] : [])])
-        gl.drawArrays(gl.LINES, 0, lines.count)
-        gl.uniform1i(silk.u.uStroke, 0)
-        bind([[silk.at('aPosition'), dots.p, gl.SHORT], [silk.at('aInk'), dots.k, gl.UNSIGNED_BYTE], ...(moving ? [[silk.at('aShift'), pulled.dots, gl.FLOAT, 2]] : [])])
-        gl.drawArrays(gl.POINTS, 0, dots.count)
-      }
-
-      const script = scene.script && scripts[scene.script.name]
-      if (script) {
-        const { x, y, now, radius } = scene.script
-        gl.useProgram(stroke.program)
-        gl.uniform4f(stroke.u.uScreen, width / dpr, height / dpr, 0.4, dpr)
-        gl.uniform4f(stroke.u.uStroke4, x, y, now, radius)
-        gl.uniform3fv(stroke.u.uInk, ink)
-        bind([[stroke.at('aMark'), script.marks, gl.FLOAT]])
-        gl.uniform1i(stroke.u.uStroke, 1)
-        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, script.joins)
-        gl.drawElements(gl.LINES, script.count, gl.UNSIGNED_SHORT, 0)
-        gl.uniform1i(stroke.u.uStroke, 0)
-        gl.drawArrays(gl.POINTS, 0, script.points)
-      }
-
-      // Loose strands in flight, as separate pieces [x, y, radius, alpha] pairs, stippled along the way.
-      if (scene.strands?.lines.length) {
-        gl.useProgram(thread.program)
-        gl.uniform4f(thread.u.uScreen, width / dpr, height / dpr, 1, 0)
-        gl.uniform3fv(thread.u.uInk, ink)
-        gl.uniform1i(thread.u.uStroke, 1)
-        upload(strandBuffer, scene.strands.lines)
-        bind([[thread.at('aDot'), strandBuffer, gl.FLOAT]])
-        gl.drawArrays(gl.LINES, 0, scene.strands.lines.length / 4)
-        gl.uniform1i(thread.u.uStroke, 0)
-        gl.uniform4f(thread.u.uScreen, width, height, 1, 0.42 * Math.max(1, dpr * 0.75))
-        for (let i = 0; i < scene.strands.dots.length; i++) if (i % 4 !== 3) scene.strands.dots[i] *= dpr
-        upload(threadBuffer, scene.strands.dots)
-        bind([[thread.at('aDot'), threadBuffer, gl.FLOAT]])
-        gl.drawArrays(gl.POINTS, 0, scene.strands.dots.length / 4)
-      }
-
-      if (line && line.dots.length) {
-        gl.useProgram(thread.program)
-        gl.uniform4f(thread.u.uScreen, width / dpr, height / dpr, 1, 0)
-        gl.uniform3fv(thread.u.uInk, ink)
-        gl.uniform1i(thread.u.uStroke, 1)
-        gl.bindBuffer(gl.ARRAY_BUFFER, threadLine)
-        gl.bufferData(gl.ARRAY_BUFFER, line.path, gl.DYNAMIC_DRAW)
-        bind([[thread.at('aDot'), threadLine, gl.FLOAT]])
-        gl.drawArrays(gl.LINE_STRIP, 0, line.path.length / 4)
-        gl.uniform1i(thread.u.uStroke, 0)
-        gl.uniform4f(thread.u.uScreen, width, height, 1, 0.42 * Math.max(1, dpr * 0.75))
-        for (let i = 0; i < line.dots.length; i++) if (i % 4 !== 3) line.dots[i] *= dpr
-        gl.bindBuffer(gl.ARRAY_BUFFER, threadBuffer)
-        gl.bufferData(gl.ARRAY_BUFFER, line.dots, gl.DYNAMIC_DRAW)
-        bind([[thread.at('aDot'), threadBuffer, gl.FLOAT]])
-        gl.drawArrays(gl.POINTS, 0, line.dots.length / 4)
-      }
+      drawWeb(scene.behind)
+      drawWeb(scene.web)
+      drawText(scene.title)
+      drawText(scene.script)
+      drawStrip(scene.strands)
+      drawStrip(scene.line)
+      gl.enable(gl.CULL_FACE)
 
       if (body) {
         header.slots.forEach((joint, slot) => {

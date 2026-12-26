@@ -81,8 +81,8 @@ export function createDrapes(words) {
   const seen = d => d.on && d.visible
   /** A point of the screen in the metres of a cobweb. */
   const local = (d, x, y) => {
-    const r = d.canvas.getBoundingClientRect(), size = d.em / METRES
-    return [(x - r.left - d.x) / size, (d.y - (y - r.top)) / size]
+    const r = d.canvas.getBoundingClientRect(), size = d.em / METRES, k = d.canvas.offsetWidth / (r.width || 1) // the hero title is seen at an angle
+    return [((x - r.left) * k - d.x) / size, (d.y - (y - r.top) * k) / size]
   }
 
   /** All that is set in a headline, line by line: [{ x, y, scale, glyphs, start }], in px from its corner. */

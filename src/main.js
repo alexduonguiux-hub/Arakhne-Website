@@ -67,6 +67,7 @@ function measure() {
   const u = Math.min(innerWidth / 1512, H / 940), portrait = innerWidth / innerHeight <= 17 / 20
   const span = el => [Math.min(el.offsetTop, end), Math.min(Math.max(el.offsetTop, el.offsetTop + el.offsetHeight - H), end)]
   // Everything is measured where it comes to rest.
+  title.style.transform = laid = ''
   for (const side of sides) {
     for (const element of side.text.children) element.style.transform = ''
     Object.assign(side, { wide: side.text.offsetWidth + parseFloat(getComputedStyle(side.text)[side.from < 0 ? 'left' : 'right']), shown: [] })
@@ -78,7 +79,8 @@ function measure() {
   const { frame, view } = guides(), high = $('.glyphs__view').offsetHeight
   marks[6][1] = glyphs.offsetTop + glyphs.offsetHeight - parseFloat(getComputedStyle(glyphs).paddingBottom) - high
   const heroTop = title.offsetTop
-  rise = heroTop - (portrait ? 84 : 90 * u)
+  // On a tall screen it stays about the middle, with its web all around it.
+  rise = heroTop - (portrait ? Math.max(84, 0.42 * (H - title.offsetHeight)) : 90 * u)
   // The poster waits under the fold until the page starts to move, then catches up.
   posterFrom = $('.specimens').offsetTop
   below = Math.max(0, H - $('.poster-slot').offsetTop)
@@ -91,13 +93,20 @@ function measure() {
   }
 }
 
+// With its outlines in the spider's web, the title is only there to be read and selected, and follows them.
+let laid = ''
+function onTitle(transform) {
+  root.classList.add('woven')
+  if (laid !== transform) title.style.transform = laid = transform
+}
+
 let shownTone = '', ground = null
 const themeColor = $('meta[name=theme-color]')
 function onFrame({ scroll, tone, title: lift, prices, rules }) {
   const wait = below * (1 - clamp((scroll - posterFrom) / (below * 0.9 || 1)))
   poster.style.transform = wait ? `translate3d(0, ${wait.toFixed(2)}px, 0)` : ''
   push(scroll)
-  title.style.transform = lift ? `translate3d(0, ${(-lift * rise).toFixed(2)}px, 0)` : ''
+  if (!root.classList.contains('woven')) title.style.transform = lift ? `translate3d(0, ${(-lift * rise).toFixed(2)}px, 0)` : ''
   priceLines.forEach((line, i) => {
     const opacity = prices[i] >= 1 ? '' : prices[i].toFixed(2)
     if (line.style.opacity !== opacity) line.style.opacity = opacity
@@ -129,7 +138,7 @@ const show = () => root.classList.remove('loading')
 document.fonts.ready.then(async () => {
   try {
     stage = await createStage({
-      canvas: $('#stage'), words, prices: priceLines, guides, measure, onFrame, onLoad, onOpen: show, sound,
+      canvas: $('#stage'), words, prices: priceLines, guides, measure, onFrame, onTitle, onLoad, onOpen: show, sound,
       poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
       opening: root.classList.contains('loading'), ready: () => greet($('.gate'), sound),

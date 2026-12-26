@@ -44,10 +44,10 @@ function dots(line, gap) {
   return out
 }
 
-/** Texts as strokes: [{ word, points }], in px from the corner of `box`. */
+/** Texts as strokes: [{ word, glyph, path, points }], in px from the corner of `box`: the contour with its corners, and points along it. */
 const strokes = (elements, glyphs, box, gap) => elements.flatMap((element, word) => {
   const at = place(contents(element), box, element)
-  return glyphs[word].flat().map(contour => ({ word, points: dots(flatten(contour, at), gap) }))
+  return glyphs[word].flatMap((contours, glyph) => contours.map(contour => { const path = flatten(contour, at); return { word, glyph, path, points: dots(path, gap) } }))
 }).filter(s => s.points.length > 3)
 
 export const titleStrokes = (words, box, gap) => (words.length === outlines.title.words.length ? strokes(words, outlines.title.outlines, box, gap) : [])

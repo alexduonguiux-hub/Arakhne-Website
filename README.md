@@ -27,18 +27,20 @@ Every push to the default branch is built and put on GitHub Pages by `.github/wo
 | `src/stage/story.js` | The storyboard: position, zoom, pose and page colour for each beat and each transition |
 | `src/stage/stage.js` | Scroll → picture, her pace, the pendulum, and the pointer (pull a strand, the thread or her) |
 | `src/stage/intro.js`, `script.js`, `letters.js` | The opening, and writing in silk: strands shot at the outlines of the title, the prices and the menu |
+| `src/stage/title.js`, `weave.js` | The hero title as a part of her web: strands drawn aside to the corners of the letters and tied there, finer rings from outline to outline, outlines pulled out where a thread holds on to them. The text itself lies over it, transparent, to be read and selected. The letters fill in with ink; with `?title=outline` in the address they stay open |
 | `src/stage/legs.js` | Her eight legs: where each foot belongs in the design's own poses, and how the joints fold to put a foot somewhere else |
 | `src/stage/walk.js` | Her gait: two sets of four legs in turn (4-2-3-1 up each side), feet on the strands and clear of each other |
 | `src/stage/hang.js` | Her legs on the thread: hind legs letting out or drawing silk hand over hand, the rest feeling the air, and the start when she is touched |
 | `src/stage/whims.js` | What she does of her own accord while nobody scrolls: up and down her thread, round on it, feeling about, cleaning a leg, shifting her stance |
 | `src/stage/sound.js`, `src/ui/sound.js` | What she sounds like, and the switch in the nav. Claws, silk, the thread giving way, air, crickets in the dark: each is set off by what is on the screen. On unless it has been turned off (remembered). Browsers keep a page silent until the first click, tap or key; where this one does, `src/ui/gate.js` asks for that click before the opening, so that it is heard too. None of it with reduced motion |
 | `public/sounds/` | The recordings, all CC0; `CREDITS.md` there says whose. Cut by `scripts/sounds.py` |
-| `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
+| `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline, and the hair-fine threads the web is seen as |
+| `src/stage/strands.js` | Courses of threads, ready to be drawn as ribbons a pixel or so wide |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is, always on a thread (a new one if she had cut hers), and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
 | `src/stage/drapes.js` | The same cobwebs and loose silk, scattered over some letters of the headlines and of the menu, where they are spun along with the links; `src/data/cobwebs.json` says where |
 | `src/stage/model.js` | Reads the packed model, places its joints, and opens the web as she spins it |
-| `src/stage/renderer.js` | WebGL drawing of the ink marks and silk |
+| `src/stage/renderer.js` | WebGL drawing: her ink marks, and silk as threads |
 | `src/ui/` | Menu, type tester (its invitation writes itself until somebody writes there), glyph viewer and its outline drawing |
 | `src/data/`, `public/glyphs/` | Glyph names, outlines and contours, written by `scripts/fonts.py` and `scripts/outlines.py` |
 
@@ -46,9 +48,9 @@ Every push to the default branch is built and put on GitHub Pages by `.github/wo
 
 | Beat | Section | What she does |
 |---|---|---|
-| – | Opening | swings down and shoots the hero title out of silk, contour by contour |
-| 0 | Hero | when the title is whole the camera moves round her in one slow arc and her web opens under her; she takes hold of it, cuts the thread at her tail and strolls about on it |
-| 0 → 1 | Hero | comes down with her web and crawls off it to the lower left while the title climbs |
+| – | Opening | swings down and shoots the hero title out of silk, contour by contour; each word fills in with ink once it is whole |
+| 0 | Hero | when the title is whole the camera moves round her in one slow arc and her web opens under her, tied to the letters; she takes hold of it, cuts the thread at her tail and strolls about on it |
+| 0 → 1 | Hero | crawls down across the title, which climbs with the web it is part of, and off to the lower left |
 | 1 → 2 | 1,004 glyphs | the camera moves into the web, she leaves the frame; the numbers are pushed in from both sides, line after line |
 | 2 → 3 | Myth | the web gathers, she comes down on a new thread |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |

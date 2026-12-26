@@ -72,24 +72,13 @@ put('dotPosition', Int16Array.from(dotPos, Math.round))
 put('dotNormal', Int8Array.from(dotNrm, Math.round))
 put('dotInk', Uint8Array.from(dotInk))
 
-// Silk: the dragline and twelve web groups that open one after another.
-const silkDots = [], silkInk = [], lineDots = [], strands = [], strandPoints = []
+// Silk: the strands of the web, in twelve groups that open one after another. Only their courses are
+// needed; the threads that are seen are spun on them in src/stage/silk.js.
+const strands = [], strandPoints = []
 gltf.nodes.forEach(node => {
-  if (!node.extras?.role) return
-  const { role, id, lines } = node.extras
-  const [base, marks] = gltf.meshes[node.mesh].primitives
-  const p = read(marks.attributes.POSITION), c = read(marks.attributes.COLOR_0)
-  const group = role === 'ray' ? id : 4 + id
-  for (let j = 0; j < p.length; j += 21) {
-    const r = Math.hypot(p[j + 3] - p[j], p[j + 4] - p[j + 1]), alpha = c[(j / 3) * 4 + 3]
-    if (role === 'line') lineDots.push(p[j], -p[j + 1], r, alpha / 255)
-    else {
-      silkDots.push(p[j] * SILK, p[j + 1] * SILK, (p[j + 2] - r * 0.28) * SILK, r * SILK * 16)
-      silkInk.push(alpha, group, 0, 0)
-    }
-  }
-  if (role === 'line') return
-  const q = read(base.attributes.POSITION)
+  if (!node.extras?.role || node.extras.role === 'line') return
+  const { role, id, lines } = node.extras, group = role === 'ray' ? id : 4 + id
+  const q = read(gltf.meshes[node.mesh].primitives[0].attributes.POSITION)
   for (const [offset, count, sides] of lines) {
     strands.push([group, strandPoints.length / 3, count])
     for (let i = 0; i < count; i++) {
@@ -101,9 +90,6 @@ gltf.nodes.forEach(node => {
     }
   }
 })
-put('silkPosition', Int16Array.from(silkDots, Math.round))
-put('silkInk', Uint8Array.from(silkInk))
-put('lineDots', Float32Array.from(lineDots))
 put('strandPoints', Int16Array.from(strandPoints, Math.round))
 
 // The web opens up as in the model's Weave clip. Her own movements are not taken from the
@@ -131,4 +117,4 @@ head.writeUInt32LE(json.length)
 const file = Buffer.concat([head, json, ...chunks])
 fs.writeFileSync(new URL('../public/model/vespera.bin', import.meta.url), file)
 console.log(`${(file.length / 1024) | 0} KB, ${(zlib.gzipSync(file).length / 1024) | 0} KB gzipped`,
-  { marks: dotInk.length / 4, silk: silkInk.length / 4, line: lineDots.length / 4, vertices: pos.length / 4, triangles: idx.length / 3 })
+  { marks: dotInk.length / 4, strands: strands.length, vertices: pos.length / 4, triangles: idx.length / 3 })

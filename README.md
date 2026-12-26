@@ -29,6 +29,8 @@ npm run build
 | `src/stage/walk.js` | Her gait: two sets of four legs in turn (4-2-3-1 up each side), feet on the strands and clear of each other |
 | `src/stage/hang.js` | Her legs on the thread: hind legs letting out or drawing silk hand over hand, the rest feeling the air, and the start when she is touched |
 | `src/stage/whims.js` | What she does of her own accord while nobody scrolls: up and down her thread, round on it, feeling about, cleaning a leg, shifting her stance |
+| `src/stage/sound.js`, `src/ui/sound.js` | What she sounds like, and the switch in the nav. Claws, silk, the thread giving way, air, crickets in the dark: each is set off by what is on the screen. On unless it has been turned off (remembered), but browsers keep any page silent until the first click, tap or key. None of it with reduced motion |
+| `public/sounds/` | The recordings, all CC0; `CREDITS.md` there says whose. Cut by `scripts/sounds.py` |
 | `src/stage/net.js`, `silk.js`, `thread.js` | Spring physics of the web and of the dragline |
 | `src/stage/menu.js` | The menu: the page goes dark, she stays where she is and shoots the links out of silk |
 | `src/stage/poster.js`, `crawl.js`, `cobweb.js`, `wisps.js` | The specimen poster: the spider crawling about on the page, the old cobwebs over it, and the torn veils that blow about as the page scrolls |
@@ -70,6 +72,13 @@ After a change to the headlines, the menu, the price lines or `cobwebs.json`:
 
 ```bash
 python3 scripts/outlines.py
+```
+
+The sounds, out of real recordings:
+
+```bash
+npm pack game-sound-effects@0.2.6 && tar -xzf game-sound-effects-0.2.6.tgz
+python3 scripts/sounds.py package/public/sounds
 ```
 
 After a new version of the fonts (both need `pip install fonttools brotli uharfbuzz skia-pathops`):

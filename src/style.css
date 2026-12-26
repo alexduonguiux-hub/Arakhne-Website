@@ -131,6 +131,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .nav > * { pointer-events: auto; }
 .nav__menu { align-self: flex-start; padding: 6px 0 0; text-align: left; position: relative; }
 .nav__menu::after { content: ''; position: absolute; inset: -10px -14px; }
+.nav__sound { margin: 0 auto 0 28px; white-space: nowrap; visibility: hidden; }
+[data-stage='ready'] .nav__sound { visibility: visible; }
+.nav__sound span { display: inline-block; min-width: 1.6em; }
+.nav__sound.waiting span { animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes breathe { to { opacity: .25; } }
 .nav__mark {
   position: absolute;
   left: 50%;
@@ -424,6 +429,7 @@ input[type='range']::-moz-range-thumb { width: 9px; height: 17px; border: 0; bor
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
+  .nav__sound { display: none; } /* nothing moves, so nothing sounds */
   .menu, .nav, .faq summary::before, .faq summary::after { transition: none; }
   .faq .text { animation: none; }
 }

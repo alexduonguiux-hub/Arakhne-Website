@@ -11,9 +11,9 @@ import { max, min } from './math.js'
 const W = 464, HUB = [13.5, 37.4], SIZE = 1980, SIDE = 0.34, ENDS = 0.5
 const ratio = 464 / 682.05, BODY = 1180
 
-export function createPoster({ card, stage, cover }, { canvas, paint }) {
+export function createPoster({ card, stage, cover }, { canvas, paint, onStep }) {
   const crawl = createCrawl({ x: HUB[0], y: HUB[1] - 20, turn: 0.35, reach: [120, 205], pace: 125 }), { her } = crawl
-  const walker = createWalker([], { sway: () => [0, 0] }) // no strands to look for: a foot goes where she wants it
+  const walker = createWalker([], { sway: () => [0, 0], onStep: p => { const r = card.getBoundingClientRect(); onStep?.(r.left + w / 2 + p[0] * BODY * c) } }) // no strands to look for: a foot goes where she wants it
   const cobweb = createCobweb({ width: W / SIZE, left: -(W / 2 + HUB[0]) / SIZE, top: (W / ratio / 2 + HUB[1]) / SIZE }), wisps = createWisps()
   const sheet = document.createElement('canvas') // the cobwebs as last drawn, under the moving veils
   let c = 1, w = 0, h = 0, dpr = 1, visible = false, tick = 0, stale = true, topAt = null, since = 0, pace = 1 / 60

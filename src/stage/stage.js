@@ -31,7 +31,7 @@ async function download(url, bytes, onLoad) {
   return all.buffer
 }
 
-export async function createStage({ canvas, poster: sheet, words, prices, url, bytes, opening, measure, onLoad, onFrame, onOpen }) {
+export async function createStage({ canvas, poster: sheet, words, prices, url, bytes, opening, measure, onLoad, onFrame, onOpen, sound }) {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: true, powerPreference: 'high-performance' })
   if (!gl) throw Error('WebGL is not available')
   const model = parseModel(await download(url, bytes, onLoad))
@@ -42,13 +42,18 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   const walker = createWalker(web.footholds, {
     sway: p => silk.at(p),
     // Every footfall is felt in the strand.
-    onStep: (p, vx, vy) => silk.kick(p[0], p[1], vx * 0.16 + (Math.random() - 0.5) * 0.05, vy * 0.16 - 0.05, 0.028),
+    onStep: (p, vx, vy) => {
+      silk.kick(p[0], p[1], vx * 0.16 + (Math.random() - 0.5) * 0.05, vy * 0.16 - 0.05, 0.028)
+      sound?.step(under.x + p[0] * under.size, under.near, false)
+    },
   })
-  const pacer = createWalker([], { sway: () => [0, 0] }) // on the bare page
+  const under = { x: 0, size: 1, near: 1 } // the web below her feet, for the ear
+  const pacer = createWalker([], { sway: () => [0, 0], onStep: p => sound?.step(view.W / 2 + p[0] * under.near * 1513, under.near, true) }) // on the bare page
   const intro = opening ? createIntro({ renderer, words, onEnd: onOpen }) : null
   const menu = createMenu({ renderer, canvas, hang: nav => { drapes.layout(view.dpr, nav); return drapes.trims(nav) } })
   const poster = createPoster(sheet, {
     canvas,
+    onStep: x => { if (!menu.on) sound?.step(x, 0.45, true) },
     paint(picture, width, height, dt) {
       const before = shown
       const scene = compose(picture, dt, [0, 0])
@@ -64,6 +69,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
   let tail = null, colour = null, night = 0, flare = 0, shown = null, sway = 0, going = 0, webNow = null, blank = false, held = null, hover = null, bill = null, aim = 0
   const pointer = { x: 0, y: 0, tx: 0, ty: 0 }
   const swing = { a: 0, v: 0, lag: 0, by: null }
+  const heard = { spin: 0, size: 0, cut: 0, burst: false }
   const rotations = [], translations = []
   const open = new Float32Array(header.groups)
 
@@ -97,6 +103,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
 
   function resize() {
     const m = measure()
+    sound?.resize(m.W)
     const dpr = min(devicePixelRatio || 1, 2, Math.sqrt(5.2e6 / (m.W * m.canvasH)))
     view = { ...m, dpr }
     canvas.width = Math.round(m.W * dpr)
@@ -261,6 +268,21 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     step(dt)
   }
 
+  /** What there is to hear of this picture. */
+  function listen(dt, { web, body, cut, dark }, slide, quiet) {
+    if (!sound || !dt) return
+    const spin = web ? web.spin : 0, laid = web && heard.web && !quiet ? Math.abs(spin - heard.spin) / dt : 0, size = body?.size ?? 0
+    const dive = size && heard.size && !quiet ? Math.abs(size / heard.size - 1) / dt : 0, x = body?.x ?? view.W / 2
+    if (web) Object.assign(under, { x: web.x, size: web.size })
+    if (size) under.near = clamp(size / 1513, 0.4, 1.6)
+    // Only a web that opens faster than she could spin it makes a gust.
+    if (laid > 0.75 && spin > heard.spin && spin < 0.6 && !heard.burst) { sound.burst(x); heard.burst = true }
+    if (spin < 0.02 || spin > 0.98) heard.burst = false
+    if (cut > 0 && cut < 0.25 && !heard.cut && !quiet) sound.snap(x)
+    sound.frame({ rush: clamp(0.75 * going + 0.3 * dive + 0.5 * Math.abs(swing.v)), spin: clamp(0.7 * laid + 0.25 * (body?.drawing || 0)), slide: body ? slide : 0, night: max(night, dark ?? 0) * (menu.on ? 0.5 : 1) })
+    Object.assign(heard, { spin, size, cut, web: Boolean(web) })
+  }
+
   /** Left to herself she finds things to do. */
   function amuse(dt, { web, body }, calm) {
     if (!body) return
@@ -370,14 +392,16 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (!picture.web && !picture.body) {
       if (!blank) { renderer.clear(); blank = true }
       shown = null
+      listen(dt, picture, 0, true)
     } else {
       blank = false
       sway += ((body ? (body.on === 'web' ? 1 - body.planted : 1) : 0) - sway) * (1 - exp(-dt * 2))
+      listen(dt, picture, body?.slide ?? 0, reduced || jump || tempo.settling)
       const scene = compose(picture, dt, [pointer.x + (reduced ? 0 : 0.12 * sway * sin(clock * 0.53)), pointer.y])
       const spray = (name, script, now, x, y, radius = max(0.4, 0.0045 * view.titleSize)) => {
         scene.script = { name, x, y, now, radius }
         // Every shot kicks her back a little.
-        scene.strands = script.air(scene.tip, x, y, now, way => dragline.nudge(clamp(-way * 0.03, -20, 20), -16))
+        scene.strands = script.air(scene.tip, x, y, now, way => { dragline.nudge(clamp(-way * 0.03, -20, 20), -16); sound?.shot(scene.tip.x + way) })
       }
       if (opening && intro.on && scene.tip) spray('title', intro.script, intro.now, view.titleBox.left, view.heroTop - picture.title * view.rise)
       if (writing && scene.tip) spray('prices', writing, picture.prices, 0, view.priceTop - scrollY)
@@ -408,7 +432,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (found) return found
     if (poster.covers(x, y)) return null
     if (shown) {
-      const near = hypot(x - shown.x, y - shown.y) < 0.085 * shown.size, startle = () => { if (!flare) flare = 0.0001 }
+      const near = hypot(x - shown.x, y - shown.y) < 0.085 * shown.size, startle = () => { if (!flare) { flare = 0.0001; sound?.fright(shown.x) } }
       const { tip } = shown, length = tip.y + 24, t = (y + 24) / length
       const hanging = shown.loose > 0.5 && shown.thread > 0.5
       const line = hanging && t > 0.02 && t < 0.98 && Math.abs(x - lerp(tip.anchor, tip.x, t) - dragline.at(t)[0]) < reach
@@ -440,6 +464,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     const found = pick(e.clientX, e.clientY, e.pointerType === 'mouse' ? 14 : 24, true)
     if (!found) return
     held = { ...found, id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0 }
+    if (found.on === 'silk') sound?.take(e.clientX)
     if (free(e)) cursor('closed') // on a link, not before it is pulled: it may be a click
   })
   // No text selection while a strand is in hand.
@@ -450,6 +475,7 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
       held.moved = max(held.moved, hypot(dx, dy))
       if (held.moved >= 5) cursor('closed')
       held.pull(dx, dy)
+      if (held.on === 'silk') sound?.pull(e.clientX, hypot(dx, dy))
       return
     }
     if (e.pointerType !== 'mouse' || still.matches) return
@@ -461,12 +487,13 @@ export async function createStage({ canvas, poster: sheet, words, prices, url, b
     if (shown?.loose > 0.5 && hypot(e.clientX - shown.x, e.clientY - shown.y) < 0.09 * shown.size) swing.v += clamp(e.movementX / 900, -0.05, 0.05)
     else if (webNow && hover && hypot(e.movementX, e.movementY) > 6) {
       const p = onWeb(e.clientX, e.clientY)
-      if (web.nearest(...p, 10 / webNow.size)) silk.kick(...p, clamp(e.movementX / 60, -0.5, 0.5), clamp(-e.movementY / 60, -0.5, 0.5), 0.022)
+      if (web.nearest(...p, 10 / webNow.size)) { sound?.brush(e.clientX); silk.kick(...p, clamp(e.movementX / 60, -0.5, 0.5), clamp(-e.movementY / 60, -0.5, 0.5), 0.022) }
     }
   }, { passive: true })
   const letGo = e => {
     if (held?.id !== e.pointerId) return
     held.release()
+    if (held.on === 'silk') sound?.release(e.clientX)
     if (e.type === 'pointerup' && held.moved < 5) held.tap?.()
     if (held.moved >= 5) pulled = e.timeStamp
     held = null

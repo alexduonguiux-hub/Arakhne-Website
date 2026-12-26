@@ -2,6 +2,8 @@ import { createStage } from './stage/stage.js'
 import { setupMenu } from './ui/menu.js'
 import { setupTester } from './ui/tester.js'
 import { setupGlyphs } from './ui/glyphs.js'
+import { setupSound } from './ui/sound.js'
+import { createSound } from './stage/sound.js'
 import { clamp, lerp, ramp } from './stage/math.js'
 
 const $ = s => document.querySelector(s)
@@ -11,6 +13,8 @@ let stage = null
 setupMenu($('#menu'), $('.nav .nav__menu'), () => stage)
 setupTester($('.tester'))
 setupGlyphs($('.glyphs'))
+const sound = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : createSound(`${import.meta.env.BASE_URL}sounds/`)
+if (sound) setupSound($('.nav__sound'), sound)
 
 // Sections in storyboard order. Each holds its picture while it fills the screen.
 const sections = ['.count', '.myth', '.languages', '.specimens', '.tester', '.thread', '.price', '.faq'].map($)
@@ -88,7 +92,7 @@ const show = () => root.classList.remove('loading')
 document.fonts.ready.then(async () => {
   try {
     stage = await createStage({
-      canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show,
+      canvas: $('#stage'), words, prices: priceLines, measure, onFrame, onLoad, onOpen: show, sound,
       poster: { card: poster, stage: $('.poster__stage'), cover: $('.poster__cover') },
       url: `${import.meta.env.BASE_URL}model/vespera.bin`, bytes: __MODEL_BYTES__,
       opening: root.classList.contains('loading'),
@@ -97,7 +101,7 @@ document.fonts.ready.then(async () => {
     const refresh = () => { cancelAnimationFrame(queued); queued = requestAnimationFrame(stage.resize) }
     addEventListener('resize', refresh)
     new ResizeObserver(refresh).observe($('main'))
-    if (import.meta.env.DEV) window.arakhneStage = stage // for screenshots
+    if (import.meta.env.DEV) Object.assign(window, { arakhneStage: stage, arakhneSound: sound }) // for screenshots
     root.dataset.stage = 'ready'
   } catch (error) {
     // The page reads without the spider; colours fall back to the CSS ones.

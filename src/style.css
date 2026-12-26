@@ -97,7 +97,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .text::before { margin-bottom: -.13em; }
   .text::after { margin-top: -.07em; }
   .nav__mark span { margin-top: -.18em; }
-  .poster__letters span { margin-top: calc(-.08em - var(--room)); }
+  .poster .poster__letters span { margin-top: calc(-.08em - var(--room)); background-position-y: calc(.08em + var(--room) - var(--y) / 464 * 100cqw); }
 }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -273,9 +273,9 @@ main .cobweb { opacity: .48; }
   writing-mode: sideways-lr;
   writing-mode: vertical-rl;
   rotate: 180deg;
-  font-size: 2.2556cqw;
-  font-weight: 400;
-  line-height: 1;
+  font: 400 2.2556cqw/1 'ZenDS', sans-serif;
+  font-feature-settings: 'rclt' 0;
+  letter-spacing: .0956em;
   text-transform: uppercase;
 }
 

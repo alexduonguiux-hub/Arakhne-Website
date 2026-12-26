@@ -23,5 +23,9 @@
   "C": {"text": "C"},
   "I": {"text": "I"},
   "M": {"text": "M"},
-  "N": {"text": "N"}
+  "N": {"text": "N"},
+  "A": {"text": "A"},
+  "R": {"text": "R"},
+  "K": {"text": "K"},
+  "H": {"text": "H"}
 }

@@ -14,14 +14,14 @@ export function spider(page, x, y, size, shot = {}, { sharp = 2.4, opacity = 1 }
   return [x + tip[0] * size, y + tip[1] * size]
 }
 
-/** The old book: bare letters on black, a spider under them, cobwebs over everything. `letters`: name in lines.json, x, y and em. */
-export function old(page, letters, sheets, her, { mirror, paper = '' } = {}) {
+/** The old book: bare letters on black, a spider under them, or in front of them, cobwebs over everything. `letters`: name in lines.json, x, y and em. */
+export function old(page, letters, sheets, her, { mirror, front, paper = '' } = {}) {
   const under = sheet(page, 'silk paper'), { offsetWidth: W, offsetHeight: H } = page, id = `bare${++books}`, flip = mirror ? { transform: `translate(${W} 0) scale(-1 1)` } : {}
   const picture = (name, more = {}) => node('image', { href: `./.build/${name}${paper}.jpg`, width: W, height: H, preserveAspectRatio: 'none', ...flip, ...more })
   under.append(picture('ink'))
   if (her) her()
-  const over = sheet(page), d = letters.map(([line, x, y, em]) => trace(outline(line), x, y, em / 2000)).join('')
+  const type = sheet(page), over = front ? sheet(page) : type, d = letters.map(([line, x, y, em]) => trace(outline(line), x, y, em / 2000)).join('')
   over.style.zIndex = 4
-  over.append(node('defs', {}, node('clipPath', { id }, node('path', { d }))), node('g', { 'clip-path': `url(#${id})` }, picture('bare')))
+  type.append(node('defs', {}, node('clipPath', { id }, node('path', { d }))), node('g', { 'clip-path': `url(#${id})` }, picture('bare')))
   hangOver(over, sheets, W, d, { ink: CREAM, paper: INK, bite: 1 })
 }

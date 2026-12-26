@@ -39,8 +39,8 @@ a { color: inherit; text-decoration: none; }
 
 /* 1, 23: one old sheet, printed black, with the letters left bare. */
 .cover { --bg: #121212; --ink: var(--cream); }
-.cover__note { position: absolute; left: 60px; bottom: 146px; z-index: 5; writing-mode: vertical-rl; text-orientation: sideways; rotate: 180deg; font-size: 21px; line-height: 1.05; text-transform: uppercase; }
-.cover__note--name { left: auto; right: 56px; top: 78px; bottom: auto; rotate: 0deg; }
+.cover__note { position: absolute; left: 60px; bottom: 62.7px; z-index: 5; writing-mode: vertical-rl; text-orientation: sideways; rotate: 180deg; font-size: 21px; line-height: 1.05; text-transform: uppercase; }
+.cover__note--name { left: auto; right: 56px; top: 60.5px; bottom: auto; rotate: 0deg; }
 .back__foot { position: absolute; z-index: 5; left: 196px; right: 196px; bottom: 72px; display: grid; grid-template-columns: 1fr 1fr; align-items: end; font-size: 32px; line-height: 1.12; }
 .back__foot p:last-child { text-align: right; }
 

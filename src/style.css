@@ -1,13 +1,13 @@
 @font-face {
   font-family: 'Zen Arakhne';
-  src: url('/fonts/ZenArakhne-wght.woff2?17') format('woff2');
+  src: url('/fonts/ZenArakhne-wght.woff2?18') format('woff2');
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'Zen Arakhne';
-  src: url('/fonts/ZenArakhne-Italic-wght.woff2?17') format('woff2');
+  src: url('/fonts/ZenArakhne-Italic-wght.woff2?18') format('woff2');
   font-weight: 400 700;
   font-style: italic;
   font-display: swap;
@@ -236,7 +236,7 @@ main .cobweb { opacity: .48; }
    to its place, --rest from the top, the two of them leave together. main.js lets the letters fade beneath it. */
 .specimens { --book: calc(464 * var(--u)); --rest: calc(50svh - .7155 * var(--book)); } /* nothing is cut off here: inside a box that does, Safari lets what is sticky tremble */
 .specimens__set { position: sticky; top: 0; height: 100svh; overflow: clip; display: grid; place-items: center; align-content: center; }
-.specimens__set .display { width: var(--measure); line-height: .93; text-align: center; overflow-wrap: anywhere; font-feature-settings: 'rclt' 0, 'zero'; }
+.specimens__set .display { width: min(var(--measure), 9.3em); /* P opens the second line */ line-height: .93; text-align: center; overflow-wrap: anywhere; font-feature-settings: 'rclt' 0, 'zero'; }
 @media (hover: none) { .specimens__set .display { will-change: opacity; transition: opacity .3s linear; } } /* a picture of its own from the start, that never has to be drawn again while it fades from step to step (main.js) */
 .specimens__book { isolation: isolate; /* for the silk on the cover, so that the letters are left out of it */ overflow-x: clip; height: 100svh; margin-top: calc(-1 * var(--rest)); padding-top: var(--rest); display: flex; flex-direction: column; align-items: center; gap: calc(32 * var(--u)); }
 .poster {
@@ -467,7 +467,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .foot__info a { justify-self: center; }
   .foot__info a::before { inset: 0 -14px; }
 }
-.foot__name { --above: calc(31 * var(--u)); position: relative; font-size: calc(100cqw * 239.2 / 1432); text-align: center; white-space: nowrap; }
+.foot__name { --above: calc(31 * var(--u)); position: relative; font-size: calc(100cqw * 244.7 / 1432); text-align: center; white-space: nowrap; }
 
 /* Menu */
 .menu { position: fixed; inset: 0; overflow: hidden; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: calc(18px + env(safe-area-inset-top)) var(--pad) var(--pad); border: 0; background: var(--night); color: var(--cream); opacity: 0; transition: opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete; }
@@ -514,9 +514,11 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .faq summary .label, .faq__q { grid-column: 1 / -1; }
   .faq__q { font-size: max(28px, 54 * var(--u)); }
   .faq .text { padding: 0 44px 28px 0; }
-  .foot__name { --line: .79em; --above: 35px; font-size: calc(100cqw / 3.715); }
+  .foot__name { --line: .79em; --above: 35px; font-size: calc(100cqw / 3.632); }
   .foot__name span { display: block; margin: 0 -.09em; } /* a little wider than the column: the foot of the A stands out into the margin */
   .specimens { --book: min(78vw, (100svh - 230px) * .68); }
+  .specimens__set .display { width: min(var(--measure), 6.3em); }
+  .thread__title { width: min(var(--measure), 6.6em); }
   .specimens__book { gap: 24px; }
   .tester__controls { gap: 14px 20px; inset: auto var(--pad) 28px; }
   .tester__controls label { width: 100%; }

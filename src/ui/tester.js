@@ -66,7 +66,12 @@ export function setupTester(section) {
     document.execCommand('insertText', false, e.clipboardData.getData('text/plain'))
   })
   // A lone line break left behind by the browser would hide the placeholder.
-  field.addEventListener('input', () => { if (!field.textContent.trim()) field.textContent = '' })
+  field.addEventListener('input', () => {
+    if (!field.textContent.trim()) field.textContent = ''
+    // Chrome sets only the letters round the caret again, and an arrow typed as --> can reach further back. A setting
+    // that nothing here depends on, turned over, has the whole line set anew.
+    field.style.fontSynthesis = field.style.fontSynthesis ? '' : 'none'
+  })
   section.addEventListener('click', e => { if (e.target === section) field.focus() })
   apply()
   const stand = invite(field)

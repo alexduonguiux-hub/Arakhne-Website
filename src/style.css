@@ -1,13 +1,13 @@
 @font-face {
   font-family: 'Zen Arakhne';
-  src: url('/fonts/ZenArakhne-wght.woff2?15') format('woff2');
+  src: url('/fonts/ZenArakhne-wght.woff2?16') format('woff2');
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'Zen Arakhne';
-  src: url('/fonts/ZenArakhne-Italic-wght.woff2?15') format('woff2');
+  src: url('/fonts/ZenArakhne-Italic-wght.woff2?16') format('woff2');
   font-weight: 400 700;
   font-style: italic;
   font-display: swap;

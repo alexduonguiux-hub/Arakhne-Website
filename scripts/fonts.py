@@ -40,7 +40,7 @@ groups = {k: [] for k in ('Uppercase', 'Lowercase', 'Accented uppercase', 'Accen
 late = {'\ua7cb': ('Lu', 'LATIN CAPITAL LETTER RAMS HORN'), '\u20c0': ('Sc', 'SOM SIGN')} # younger than the Unicode data of some Pythons
 kind_of = lambda ch: late[ch][0] if ch in late else unicodedata.category(ch)
 name_of = lambda ch: late[ch][1] if ch in late else unicodedata.name(ch, '')
-for cp in sorted(cmap):
+for cp in sorted(cmap, key=lambda cp: 0x245F if cp == 0x24EA else cp): # the circled zero goes before the circled one
     ch = chr(cp); cat = kind_of(ch)
     if cat[0] in 'ZC' or cat in ('Mn', 'Sk'): continue
     if cat in ('Lu', 'Lt', 'Ll', 'Lo'):

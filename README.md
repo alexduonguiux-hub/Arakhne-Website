@@ -51,7 +51,7 @@ Every push to the default branch is built and put on GitHub Pages by `.github/wo
 | – | Opening | swings down and shoots the hero title out of silk, contour by contour; each word fills in with ink once it is whole |
 | 0 | Hero | when the title is whole the camera moves round her in one slow arc and her web opens under her, tied to the letters; she takes hold of it, cuts the thread at her tail and strolls about on it |
 | 0 → 1 | Hero | crawls down across the title, which climbs with the web it is part of, and off to the lower left |
-| 1 → 2 | 1,448 glyphs | the page carries the title and its web off, and she walks out after them; the numbers are pushed in from both sides, line after line, with no web behind them, and she comes down on a new thread in the corner they leave free |
+| 1 → 2 | 1,479 glyphs | the page carries the title and its web off, and she walks out after them; the numbers are pushed in from both sides, line after line, with no web behind them, and she comes down on a new thread in the corner they leave free |
 | 2 → 3 | Myth | on the same thread she swings over to the middle in one long arc, and comes closer |
 | 3 → 4 | Languages | zoom in, the web bursts open, the page goes dark |
 | 4 → 5 | Specimens | crawls off to the right and down past the corner, the web stays |

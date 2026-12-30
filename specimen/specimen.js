@@ -16,7 +16,7 @@ const about = (label, text) => `<div><p class="label">${label}</p><p>${text}</p>
 const list = rows => `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`
 $('#styles aside').innerHTML = about('About', 'Zen Arakhne draws inspiration from the form of spiders, including their silk. Its capitals reach for one another and hold on, as threads do in a web.')
   + `<div><p class="label">Styles</p>${list([['Regular', '400'], ['Medium', '500'], ['SemiBold', '600'], ['Bold', '700']])}</div>`
-  + about('Character set', '1,448 glyphs in each style<br>65 ligatures<br>420 contextual alternatives') + about('Languages', '570+, Vietnamese among them') + about('Version', '1.000') + about('Copyright', '© 2026 Đìzai Studio')
+  + about('Character set', '1,479 glyphs in each style<br>65 ligatures<br>420 contextual alternatives') + about('Languages', '570+, Vietnamese among them') + about('Version', '1.000') + about('Copyright', '© 2026 Đìzai Studio')
 $('#features aside').innerHTML = about('In use', 'Ligatures and contextual alternates are on from the start. The rest is a click away, in any program that knows OpenType.')
   + `<div><p class="label">OpenType features</p>${list([['Standard ligatures', 'liga'], ['Contextual alternates', 'calt'], ['Case-sensitive forms', 'case'], ['Tabular figures', 'tnum'], ['Zero with a star', 'zero'], ['Short V, Y and f', 'ss01'], ['Straight quotes', 'ss02'], ['Superscripts', 'sups'], ['Composition', 'ccmp'], ['Kerning', 'kern'], ['Marks', 'mark']])}</div>` + about('Variable', 'One axis, weight, from 400 to 700')
 

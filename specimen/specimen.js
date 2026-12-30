@@ -23,7 +23,7 @@ $('#features aside').innerHTML = about('In use', 'Ligatures and contextual alter
 $('.styles').innerHTML = ['Regular', 'Medium', 'SemiBold', 'Bold'].map((name, i) => `<div style="font-weight:${400 + 100 * i}"><span class="weight">${400 + 100 * i}</span><span class="weight">${400 + 100 * i} Italic</span><p>${name}</p><p class="italic">${name}</p></div>`).join('')
 const off = "'rclt' 0, 'liga' 0, 'calt' 0"
 $('.features').innerHTML = [
-  ['Ligatures', 'fifty soft tufts', off, "'rclt' 0"], ['Ligatures<br>of capitals', 'THE HUMBLE HUB', off, "'rclt' 0"], ['Contextual<br>alternates', 'WEAVE THE WARP', off, "'rclt' 0"],
+  ['Ligatures', 'fifty soft tufts', off, "'rclt' 0"], ['Ligatures<br>of capitals', 'THE HUMBLE HUB', off, "'rclt' 0"], ['Contextual<br>alternates', 'WEAVE THE WARP', off, "'rclt' 0"], ['Arrows<br>as you type', 'warp &lt;-&gt; weft -&gt; web', off, "'rclt' 0"],
   ['Case-sensitive<br>forms', '(SPIN-OFF) «WEB»', off, "'rclt' 0, 'liga' 0, 'calt' 0, 'case'"], ['Tabular<br>figures', '1,117.10', off, `${off}, 'tnum'`], ['Zero<br>with a star', '10,000', off, `${off}, 'zero'`],
   ['Short<br>V, Y and f', 'Very Yellow Leaf', off, `${off}, 'ss01'`], ['Straight<br>quotes', '"It\'s a web"', "'rclt' 0", "'rclt' 0, 'ss02'"], ['Superscripts', 'hub1 radii2 snare3', off, `${off}, 'sups'`],
 ].map(([name, text, before, after]) => `<div><span class="label">${name}</span><p style="font-feature-settings:${before.replaceAll('"', '')}">${text}</p><p style="font-feature-settings:${after}">${name === 'Superscripts' ? text.replace(/\d/g, d => `<span style="font-feature-settings:'sups'">${d}</span>`) : text}</p></div>`).join('')

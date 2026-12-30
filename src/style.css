@@ -1,13 +1,13 @@
 @font-face {
   font-family: 'Zen Arakhne';
-  src: url('/fonts/ZenArakhne-wght.woff2?16') format('woff2');
+  src: url('/fonts/ZenArakhne-wght.woff2?17') format('woff2');
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
 }
 @font-face {
   font-family: 'Zen Arakhne';
-  src: url('/fonts/ZenArakhne-Italic-wght.woff2?16') format('woff2');
+  src: url('/fonts/ZenArakhne-Italic-wght.woff2?17') format('woff2');
   font-weight: 400 700;
   font-style: italic;
   font-display: swap;
@@ -77,7 +77,6 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .italic, .display i { font-style: italic; }
 .text {
-  letter-spacing: -.0179em;
   font-feature-settings: 'rclt' 0, 'liga', 'calt';
   text-box: trim-both cap alphabetic;
   text-wrap: pretty;
@@ -225,7 +224,7 @@ main .cobweb { opacity: .48; }
 
 /* 4 */
 .myth { height: 130svh; }
-.myth__text { position: absolute; left: 50%; bottom: calc(40 * var(--u)); width: calc(1110 * var(--u)); margin-left: calc(-555 * var(--u)); text-align: center; }
+.myth__text { position: absolute; left: 50%; bottom: calc(40 * var(--u)); width: calc(1160 * var(--u)); margin-left: calc(-580 * var(--u)); text-align: center; }
 
 /* 5–6 */
 .languages { padding: calc(100svh - 265 * var(--u)) var(--pad) 46svh; text-align: center; }
@@ -428,7 +427,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
 .faq summary { position: relative; align-items: baseline; padding: calc(24 * var(--u)) 0 calc(22 * var(--u)); list-style: none; cursor: pointer; }
 .faq summary::-webkit-details-marker { display: none; }
 .faq summary .label { grid-column: 1 / 4; opacity: .55; }
-.faq__q { grid-column: 4 / 12; font-size: clamp(28px, 56 * var(--u), 72px); line-height: 1; letter-spacing: -.0179em; }
+.faq__q { grid-column: 4 / 12; font-size: clamp(28px, 56 * var(--u), 72px); line-height: 1; }
 .faq summary::before, .faq summary::after { content: ''; position: absolute; right: 0; top: 50%; width: 20px; height: 1px; background: currentColor; transition: rotate .6s var(--fold); }
 .faq summary::after { rotate: 90deg; }
 :is(.faq:not(.folds) [open], .is-open) > summary::before { rotate: 45deg; }
@@ -449,7 +448,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
 .folds .faq__a > div { min-height: 0; overflow: hidden; overflow-x: visible; overflow-y: clip; }
 .folds .faq__a .text { animation: none; opacity: 0; translate: 0 -12px; transition: opacity .3s, translate .6s var(--fold); }
 .folds .is-open .faq__a .text { opacity: 1; translate: 0; transition-delay: .12s, 0s; }
-.faq .text { padding: 0 0 calc(40 * var(--u)); font-size: max(20px, 28 * var(--u)); line-height: 1.12; letter-spacing: 0; text-box: normal; max-width: calc(25% + 5px + 30em); margin-left: 0; padding-left: calc(25% + 5px); animation: answer .45s both; }
+.faq .text { padding: 0 0 calc(40 * var(--u)); font-size: max(20px, 28 * var(--u)); line-height: 1.12; text-box: normal; max-width: calc(25% + 5px + 30em); margin-left: 0; padding-left: calc(25% + 5px); animation: answer .45s both; }
 @keyframes answer { from { opacity: 0; translate: 0 8px; } }
 
 /* The end: a line of labels, and the name once more, as wide as the page */
@@ -513,6 +512,7 @@ input[type='range']::-moz-range-thumb { box-sizing: border-box; width: calc(var(
   .faq h2 { margin-bottom: 32px; }
   .faq summary { padding: 18px 44px 18px 0; row-gap: 12px; }
   .faq summary .label, .faq__q { grid-column: 1 / -1; }
+  .faq__q { font-size: max(28px, 54 * var(--u)); }
   .faq .text { padding: 0 44px 28px 0; }
   .foot__name { --line: .79em; --above: 35px; font-size: calc(100cqw / 3.715); }
   .foot__name span { display: block; margin: 0 -.09em; } /* a little wider than the column: the foot of the A stands out into the margin */

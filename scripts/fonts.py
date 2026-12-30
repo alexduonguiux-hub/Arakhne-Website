@@ -86,7 +86,9 @@ def called(node):
     if not hasattr(node, '__dict__'): return []
     return ([node.LookupListIndex] if hasattr(node, 'LookupListIndex') else []) + [i for value in vars(node).values() for i in called(value)]
 calt = [i for r in f['GSUB'].table.FeatureList.FeatureRecord if r.FeatureTag == 'calt' for i in r.Feature.LookupListIndex]
-print(f"{len(f.getGlyphOrder()):,} glyphs, {len(ligatures)} ligatures, {len(swapped(calt, set()))} contextual alternatives, {len(cmap)} characters")
+arrows = {cmap[cp] for cp in range(0x2190, 0x219A) if cp in cmap} # they only move up beside a capital: no form of a letter
+forms = {g for g in swapped(calt, set()) if g.split('.')[0] not in arrows}
+print(f"{len(f.getGlyphOrder()):,} glyphs, {len(ligatures)} ligatures, {len(forms)} contextual alternatives, {len(cmap)} characters")
 glyf = f['glyf']
 top = lambda ch: glyf[cmap[ord(ch)]].yMax
 metrics = {

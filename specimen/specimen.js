@@ -83,7 +83,7 @@ for (const [id, spots] of Object.entries(cobwebs)) lay(id, spots)
 }
 {
   const page = pages.at(-1), em = 520, F = 1080 / 1920
-  old(page, [['end', 262, 660, em]], [
+  old(page, [['end', 274, 660, em]], [
     { a: [[0.98, 0], [0.62, 0]], b: [[1, 0.02], [1, 0.34]], pull: [1, 0], bow: 0.34, dense: 1, seed: 17 },
     { a: [[0, 0.02], [0, 0.2]], b: [[0.02, 0], [0.26, 0]], pull: [0, 0], bow: 0.36, dense: 0.5, seed: 29 },
     { a: [[0, F - 0.02], [0, 0.34]], b: [[0.02, F], [0.24, F]], pull: [0, F], bow: 0.33, dense: 0.55, seed: 41 },
